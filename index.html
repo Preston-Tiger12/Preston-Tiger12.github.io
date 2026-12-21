@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ntwali Preston (Tiger), Mechanical Engineering</title>
 <meta name="description" content="Engineering portfolio of Ntwali Preston (Tiger, @Tiger_Pres), Mechanical Engineering (Robotics, Mechatronics, Avionics and Space), University of Hull.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ntwali Preston (Tiger), Mechanical Engineering">
+<meta property="og:description" content="Second-year mechanical engineering student at the University of Hull: robotics, mechatronics, avionics and space. Looking for a 12-month industrial placement from summer 2027.">
+<meta property="og:url" content="https://preston-tiger12.github.io/">
 <link rel="icon" href="favicon.svg?v=1.2.2" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,6 +17,7 @@
 <link rel="stylesheet" href="portfolio.css?v=1.2.2">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
 <script>
+  document.documentElement.classList.add("js");
   try { const t = localStorage.getItem("hangar-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
 <script>
@@ -50,7 +55,19 @@
   </div>
 </div>
 
-<main id="page" aria-live="polite"></main>
+<main id="page" aria-live="polite">
+  <noscript><div class="static-fallback">
+    <h1>Ntwali Preston</h1>
+    <p>Second-year Mechanical Engineering student at the University of Hull, focused on robotics, mechatronics, avionics and space. Looking for a 12-month industrial placement from summer 2027.</p>
+    <h2>Projects</h2>
+    <ul>
+      <li>Solar TEG: power for a satellite from a solar-thermal thermoelectric system, modelled in SolidWorks.</li>
+      <li>Piezo harvester: a vibration sensor that powers itself, modelled in MATLAB and Simulink.</li>
+    </ul>
+    <p>This site is interactive and works best with JavaScript on.</p>
+    <p>Contact: <a href="mailto:ntwaliprestonherve2005@gmail.com">ntwaliprestonherve2005@gmail.com</a> or <a href="https://www.linkedin.com/in/preston-ntwali/">LinkedIn</a>.</p>
+  </div></noscript>
+</main>
 <div class="cursor" id="cursor" aria-hidden="true"><span></span></div>
 <i class="cursor-dot" id="cursorDot" aria-hidden="true"></i>
 
