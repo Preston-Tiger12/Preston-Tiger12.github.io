@@ -2,6 +2,18 @@
 
 All notable changes to the portfolio site.
 
+## 1.2.3 · 21 December 2026
+
+### Added
+- **Email and LinkedIn on the contact cards and in the menu.** Both were empty before, so the contact section only showed status and socials.
+- **Link previews.** Open Graph tags so a shared link shows a title and description in Teams, LinkedIn and messaging apps.
+- **A plain page without JavaScript.** A short `<noscript>` version with name, intro, projects and contact. With JavaScript on, the site looks exactly as before.
+
+### Changed
+- **Intro line** tightened to "I design dreams, and make them real." with *dreams* still in gold script.
+- **Numbers:** "1,150 units" now reads as Cielo Luxe's first supplier order.
+- **Racing:** uses HERT's new name, Hull Engineering Racing Team, and mentions the new combustion car for Formula Student UK.
+
 ## 1.2.2 · 15 October 2026
 
 ### Fixed
