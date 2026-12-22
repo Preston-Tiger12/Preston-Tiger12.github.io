@@ -322,6 +322,16 @@ export function buildVehicles() {
   // stretched lengthways so it starts right behind the cockpit and runs back to the rear suspension
   const CX = 0.97 / 113;
   graft(C.engineCover, pick(/^sidepods\.cover/), (x, y, z) => [x * CX + 0.1846, cz(z), -y * G], { livery: "coverLivery" });
+  // the figure's cover is open at both ends (on the MCL38 it butts against the roll hoop), so close it with
+  // bulkheads cut to its own cross-section, or the engine shows through behind the cockpit
+  const bulkhead = (xcm, prof) => {
+    const sh = new THREE.Shape(prof.map(([y, z]) => new THREE.Vector2(-y * G, cz(z))));
+    const geo = new THREE.ShapeGeometry(sh); geo.rotateY(Math.PI / 2); geo.translate(xcm * CX + 0.1846, 0, 0);
+    const m = new THREE.Mesh(geo, M.coverLivery); C.engineCover.add(m);
+    m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 15), EDGE.livery));
+  };
+  bulkhead(-25.5, [[0, 103], [-8, 101], [-35, 55], [-35, 30], [35, 30], [35, 55], [8, 101]]);
+  bulkhead(-137.5, [[0, 76], [-8, 74], [-35, 58], [-35, 30], [35, 30], [35, 58], [8, 74]]);
   // gearbox, rear crash structure and rain light close the gap between the engine and the rear wing
   C.rearWing.remove(C.rearWing.children.find(o => o.material?.isMeshBasicMaterial));   // the old floating rain light
   graft(C.chassis, pick(/^chassis\.(gearbox|crash|rain-light)$/), body);
