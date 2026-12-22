@@ -126,6 +126,14 @@ export function buildVehicles() {
   const metal = (color, roughness) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.95, roughness, clearcoat: 0.4, envMapIntensity: 1.4, side: THREE.DoubleSide });
   // livery: blue above, anthracite below, a gold pinstripe between, worked out per pixel from height so the line
   // stays crisp on big flat faces (vertex colours would smear it across the triangles)
+  // shading pass shared by the painted and carbon parts: faces seen edge-on fall off towards black and faces
+  // pointing at the camera keep their colour, so flat panels shade like curved ones as the car turns
+  const GRAZE = "\n float facing = abs(dot(normalize(normal), normalize(vViewPosition)));\n outgoingLight *= mix(0.22, 1.0, pow(facing, 0.8));\n#include <opaque_fragment>";
+  const addGraze = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", GRAZE); };
+  class Shaded extends THREE.MeshPhysicalMaterial {
+    constructor(p) { super(p); this.onBeforeCompile = addGraze; }
+  }
+  const shaded = base => { const m = new Shaded(); m.copy(base); m.onBeforeCompile = addGraze; m.side = THREE.DoubleSide; return m; };
   // a subclass so the stripe survives material.clone() (the 3D inspector clones every material)
   class LiveryMaterial extends THREE.MeshPhysicalMaterial {
     constructor(p) {
@@ -135,12 +143,13 @@ export function buildVehicles() {
     sh.uniforms.uBlue = { value: cBlue }; sh.uniforms.uGold = { value: cGold }; sh.uniforms.uDark = { value: cDark };
     sh.vertexShader = "varying float vH; varying vec3 vN0;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vH = position.y; vN0 = normal;");
     sh.fragmentShader = "uniform float uLo, uHi; uniform vec3 uBlue, uGold, uDark; varying float vH; varying vec3 vN0;\n" + sh.fragmentShader.replace("#include <color_fragment>",
-      "#include <color_fragment>\n float aa = fwidth(vH);\n vec3 lv = mix(uDark, uGold, smoothstep(uLo - aa, uLo + aa, vH));\n lv = mix(lv, uBlue, smoothstep(uHi - aa, uHi + aa, vH));\n float up = normalize(vN0).y;\n lv *= mix(0.36, 1.05, smoothstep(-0.2, 0.85, up));\n diffuseColor.rgb *= lv;");
+      "#include <color_fragment>\n float aa = fwidth(vH);\n vec3 lv = mix(uDark, uGold, smoothstep(uLo - aa, uLo + aa, vH));\n lv = mix(lv, uBlue, smoothstep(uHi - aa, uHi + aa, vH));\n float up = normalize(vN0).y;\n lv *= mix(0.36, 1.05, smoothstep(-0.2, 0.85, up));\n diffuseColor.rgb *= lv * mix(0.85, 1.12, smoothstep(uHi, uHi + 0.45, vH));");
+        addGraze(sh);
   };
     }
   }
   const liveryMat = new LiveryMaterial();
-  const M = { livery: liveryMat, paint: ds(paint), carbon: ds(carbon), dark: ds(anthracite), rubber: ds(rubber), rim: metal(GOLD, 0.28), gold: ds(goldPaint),
+  const M = { livery: liveryMat, paint: shaded(paint), carbon: shaded(carbon), dark: shaded(anthracite), rubber: ds(rubber), rim: metal(GOLD, 0.28), gold: shaded(goldPaint),
     titanium: metal(0xb9bcc4, 0.3), steel: metal(0xd6d9de, 0.24), chrome: metal(0xffffff, 0.08),
     light: new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 1.6, side: THREE.DoubleSide }) };
   const groupOf = p => {
