@@ -367,8 +367,8 @@ export function buildVehicles(onlyF1 = false) {
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform float uT, uA, uK; uniform vec3 uColor; varying vec2 vUv;
       void main(){ float u = vUv.x, edge = 1.0 - abs(vUv.y - 0.5) * 2.0;
-        float dash = 0.55 + 0.45 * smoothstep(0.3, 0.5, fract(u * 4.0 - uT * 3.0));
-        float a = pow(1.0 - u, 1.6) * dash * edge * edge * uA * uK; if (a < 0.003) discard;
+        float dash = 0.55 + 0.45 * smoothstep(0.3, 0.5, fract(u * 4.0 + uT * 3.0));   // u is 1 at the wing tip: dashes run back
+        float a = pow(u, 1.6) * dash * edge * edge * uA * uK; if (a < 0.003) discard;
         gl_FragColor = vec4(uColor, a); }`,
   });
   const trails = [];
@@ -532,8 +532,8 @@ export function buildVehicles(onlyF1 = false) {
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform float uT, uA; uniform vec3 uColor; varying vec2 vUv;
       void main(){ float u = vUv.x; float edge = 1.0 - abs(vUv.y - 0.5) * 2.0;
-        float dash = 0.35 + 0.65 * smoothstep(0.35, 0.5, fract(u * 5.0 - uT * 2.2));
-        float a = pow(1.0 - u, 1.7) * dash * edge * uA; if (a < 0.004) discard;
+        float dash = 0.35 + 0.65 * smoothstep(0.35, 0.5, fract(u * 5.0 + uT * 2.2));   // u is 1 at the wingtip: dashes run back
+        float a = pow(u, 1.7) * dash * edge * uA; if (a < 0.004) discard;
         gl_FragColor = vec4(uColor, a); }`,
   });
   const streakMeshes = [];

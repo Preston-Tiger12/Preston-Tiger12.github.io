@@ -73,7 +73,7 @@ function buildFlow(car, dark) {
     vertexShader: `varying float vU; void main(){ vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform float uT, uA; uniform vec3 uColor; varying float vU;
       void main(){ float u = 1.0 - vU;
-        float dash = 0.25 + 0.75 * smoothstep(0.2, 0.5, fract(u * 14.0 - uT * 1.1));
+        float dash = 0.25 + 0.75 * smoothstep(0.2, 0.5, fract(vU * 14.0 - uT * 1.1));   // vU runs nose to tail, so dashes travel backwards
         float a = dash * smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.85, u) * uA * 0.55; if (a < 0.004) discard;
         gl_FragColor = vec4(uColor, a); }`,
   });
