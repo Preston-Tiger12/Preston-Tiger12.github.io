@@ -186,7 +186,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   car.group.traverse(o => { if (o.isMesh || o.isLineSegments) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
   scene.add(car.group);
   if (!dark) { const grid = new THREE.GridHelper(8, 32, 0xb8bbc2, 0xd8dade); grid.position.y = -1.05; scene.add(grid); }
-  const floor = makeFloor({ radius: 4, reflect: innerWidth >= 760 });
+  const floor = makeFloor({ radius: 3.6, reflect: innerWidth >= 760 });
   floor.position.y = -0.403; scene.add(floor);
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
