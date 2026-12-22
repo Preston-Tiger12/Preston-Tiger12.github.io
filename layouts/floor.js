@@ -1,5 +1,5 @@
 /* Glass floor shared by the Home scene and the inspector: a rounded square pane (three.js Reflector) whose shader
- * mixes the mirrored view with reflected stars, a violet glow, a bright rim and a soft sheen. On weak GPUs it keeps the look but skips the mirror. */
+ * mixes the mirrored view with reflected stars, a violet glow and a soft sheen, fading out towards its edges. On weak GPUs it keeps the look but skips the mirror. */
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
@@ -17,8 +17,7 @@ export function makeFloor({ radius = 2.9, reflect = true } = {}) {
         float R = ${FLOOR_R.toFixed(2)}, corner = R * 0.22;
         vec2 q = abs(vP) - vec2(R - corner);
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
-        float inside = 1.0 - smoothstep(-0.012, 0.004, d);
-        float rim = smoothstep(0.035, 0.0, abs(d + 0.02)) * inside;              // the bright edge of the glass
+        float inside = 1.0 - smoothstep(-R * 0.4, 0.0, d);                      // no outline: fades out towards the edge
         float depth = clamp(-d / (R * 0.6), 0.0, 1.0);                           // 0 at the edge, 1 towards the middle
         vec4 refl = uRefl > 0.5 ? texture2DProj(tDiffuse, vUv) : vec4(0.0);
         // reflected stars: one jittered point in some cells of a grid, twinkling slowly
@@ -30,8 +29,8 @@ export function makeFloor({ radius = 2.9, reflect = true } = {}) {
         vec3 glow = vec3(0.32, 0.16, 0.58) * depth * 0.4 * uDark;
         vec3 edge = mix(vec3(0.55, 0.62, 0.85), vec3(0.65, 0.75, 1.0), uDark);
         vec3 col = mix(mix(tint, refl.rgb, 0.4 * k), tint + refl.rgb * 0.6 * k, uDark) + glow
-          + vec3(0.85, 0.88, 1.0) * star * uDark * 0.8 + edge * (rim * 0.9 + sheen * 0.12);
-        float a = inside * mix(0.55, 1.0, uDark) * (0.55 + 0.45 * depth) + rim * 0.5;
+          + vec3(0.85, 0.88, 1.0) * star * uDark * 0.8 + edge * sheen * 0.12 * inside;
+        float a = inside * mix(0.55, 1.0, uDark) * (0.55 + 0.45 * depth);
         gl_FragColor = vec4(col, uA * min(a, 1.0));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
