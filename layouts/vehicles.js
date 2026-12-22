@@ -466,18 +466,32 @@ export function buildVehicles(onlyF1 = false) {
   const castPlan = [[band.children[0], 0, 1.1], [band.children[1], 0.15, 1.25], [band.children[3], 0.5, 1.7], [outerRing.children[0], 0.9, 2.1],
     [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.8, 2.8], [innerRing.children[1], 1.8, 2.8]]
     .map(([o, a, b]) => ({ o, a, b, fat: o.isLineSegments2, n: o.isLineSegments2 ? o.geometry.attributes.instanceStart.count : o.geometry.attributes.position.count }));
-  // a white-hot spark rides the tip of each ring as it is drawn, like something tearing through
+  // the tip of each ring is a fizzing white-hot spark, trailed by a short thick glowing tail that cools a moment after it passes
+  outerRing.children[1].userData.r = 2.25;
   const heads = castPlan.filter(c => c.o.userData.r), hPos = new Float32Array(heads.length * 3), hLife = new Float32Array(heads.length);
   const hGeo = new THREE.BufferGeometry(); hGeo.setAttribute("position", new THREE.BufferAttribute(hPos, 3));
   hGeo.setAttribute("aLife", new THREE.BufferAttribute(hLife, 1)); hGeo.setAttribute("aSeed", new THREE.BufferAttribute(new Float32Array(heads.length).fill(1), 1));
-  const castTo = p => { castPlan.forEach(c => { const k = Math.min(1, Math.max(0, (p - c.a) / (c.b - c.a))), e = 1 - (1 - k) ** 3; c.e = e;
+  const TK = 28, LAG = 0.28;                            // segments per tail, and how many seconds behind its tip a tail has cooled
+  const hotMat = new LineMaterial({ vertexColors: true, linewidth: 3.6 * DPR, transparent: true, depthWrite: false, ...keepAlpha });
+  const tails = heads.map(() => { const g = new LineSegmentsGeometry(); g.setPositions(new Float32Array(TK * 6)); g.setColors(new Float32Array(TK * 6));
+    const l = new LineSegments2(g, hotMat); l.frustumCulled = false; l.visible = false; magic.add(l); return l; });
+  const tailTint = dark => { const c = new THREE.Color(), w = new THREE.Color(0xffffff);
+    tails.forEach(l => { const col = l.geometry.attributes.instanceColorStart.data; for (let j = 0; j < TK; j++) for (let h = 0; h < 2; h++) {
+      const k = ((j + h) / TK) ** 1.6; dark ? c.copy(hot).multiplyScalar(k) : c.copy(w).lerp(hotL, k); c.toArray(col.array, j * 6 + h * 3); }
+      col.needsUpdate = true; }); };
+  const ease = (p, c) => { const k = Math.min(1, Math.max(0, (p - c.a) / (c.b - c.a))); return 1 - (1 - k) ** 3; };
+  const castTo = p => { castPlan.forEach(c => { const e = ease(p, c); c.e = e;
     if (c.fat) c.o.geometry.instanceCount = Math.floor(c.n * e); else c.o.geometry.setDrawRange(0, Math.floor(c.n * e)); });
-    heads.forEach((c, i) => { const a = c.e * Math.PI * 2, r = c.o.userData.r; hPos.set([Math.cos(a) * r, 0.004, Math.sin(a) * r], i * 3); hLife[i] = c.e > 0 && c.e < 0.995 ? 0.5 : 0; });
+    heads.forEach((c, i) => { const r = c.o.userData.r, turn = c.o.parent.rotation.y, a = c.e * Math.PI * 2 - turn;   // in the circle's frame: undo the ring's own turn
+      hPos.set([Math.cos(a) * r, 0.004, Math.sin(a) * r], i * 3); hLife[i] = c.e > 0 && c.e < 0.995 ? 0.5 : 0;
+      const e0 = ease(p - LAG, c), tl = tails[i], pos = tl.geometry.attributes.instanceStart.data; tl.visible = c.e - e0 > 0.002;
+      if (tl.visible) { for (let j = 0; j <= TK; j++) { const q = (e0 + (c.e - e0) * j / TK) * Math.PI * 2 - turn, x = Math.cos(q) * r, z = Math.sin(q) * r;
+        if (j < TK) pos.array.set([x, 0.003, z], j * 6); if (j > 0) pos.array.set([x, 0.003, z], j * 6 - 3); } pos.needsUpdate = true; } });
     hGeo.attributes.position.needsUpdate = hGeo.attributes.aLife.needsUpdate = true; };
   castTo(0);
   let castT = -1;                                       // seconds since casting began; -1 until the page has loaded and the car is on its floor
   // motes: small white stars that float up off the circle, drift outwards, twinkle and fade
-  const MOTES = 60, mPos = new Float32Array(MOTES * 3), mVel = new Float32Array(MOTES * 3), mLife = new Float32Array(MOTES), mSeed = new Float32Array(MOTES), mRate = new Float32Array(MOTES);
+  const MOTES = 180, mPos = new Float32Array(MOTES * 3), mVel = new Float32Array(MOTES * 3), mLife = new Float32Array(MOTES), mSeed = new Float32Array(MOTES), mRate = new Float32Array(MOTES);
   for (let i = 0; i < MOTES; i++) mSeed[i] = Math.random();
   const mGeo = new THREE.BufferGeometry();
   mGeo.setAttribute("position", new THREE.BufferAttribute(mPos, 3)); mGeo.setAttribute("aLife", new THREE.BufferAttribute(mLife, 1)); mGeo.setAttribute("aSeed", new THREE.BufferAttribute(mSeed, 1));
@@ -494,10 +508,10 @@ export function buildVehicles(onlyF1 = false) {
         float a = min(1.0, (cross * 1.3 + exp(-dot(c, c) * 10.0)) * vA); if (a < 0.01) discard; gl_FragColor = vec4(uColor, a); }`,
   });
   const motes = new THREE.Points(mGeo, moteMat); motes.frustumCulled = false; magic.add(motes);
-  const headMat = moteMat.clone(); headMat.uniforms.uScale.value = 820;
-  const sparks = new THREE.Points(hGeo, headMat); sparks.frustumCulled = false; band.add(sparks);
+  const headMat = moteMat.clone(); headMat.uniforms.uScale.value = 900;
+  for (let k = 0; k < 2; k++) { const sp = new THREE.Points(hGeo, headMat); sp.frustumCulled = false; magic.add(sp); }   // drawn twice: twice as bright
   let mNext = 0, mAcc = 0;
-  let spell = 1;
+  let spell = 1, tinted = null;
   const hot = new THREE.Color(0xf2eeff), hotL = new THREE.Color(0x6a5cff);
   let smNext = 0, smAcc = 0, trailLen = 0, glow = 0;
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
@@ -509,10 +523,16 @@ export function buildVehicles(onlyF1 = false) {
     if (castT < 0 && ground > 0.3 && !document.querySelector(".loader")) castT = 0;
     else if (castT >= 0 && ground < 0.12) { castT = -1; castTo(0); }
     if (castT >= 0 && castT < 4.4) { castT += dt; castTo(castT); }
-    // the rip: lines run thick, hot and flickering while they are drawn, then cool to a fine line
+    // the rip: the whole circle runs a little hot while it is cast, then cools to a fine line
     const rip = castT < 0 ? 0 : castT < 2.8 ? 1 : Math.max(0, 1 - (castT - 2.8) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
     // motes: a burst while the circle is cast, then a gentle, steady drift
     if (castT >= 0) mAcc += (castT < 2.8 ? 16 : 5) * dt;
+    if (tinted !== dark) { tinted = dark; tailTint(dark); }
+    // fizz: each live tip spits short-lived sparks in all directions
+    heads.forEach((c, h) => { if (!hLife[h]) return; c.fz = (c.fz || 0) + 55 * dt;
+      while (c.fz > 1) { c.fz -= 1; const i = mNext, r = Math.random, a = r() * Math.PI * 2, sp = 0.35 + 0.9 * r(); mNext = (mNext + 1) % MOTES;
+        mPos.set(hPos.subarray(h * 3, h * 3 + 3), i * 3); mVel[i * 3] = Math.cos(a) * sp; mVel[i * 3 + 1] = 0.15 + 0.5 * r(); mVel[i * 3 + 2] = Math.sin(a) * sp;
+        mLife[i] = 1; mRate[i] = 1 / (0.22 + 0.3 * r()); } });
     while (mAcc > 1) { mAcc -= 1;
       const i = mNext, r = Math.random, a = r() * Math.PI * 2, rad = 2.08 + 0.34 * r(); mNext = (mNext + 1) % MOTES;
       mPos[i * 3] = Math.cos(a) * rad; mPos[i * 3 + 1] = 0.02; mPos[i * 3 + 2] = Math.sin(a) * rad;
@@ -526,8 +546,8 @@ export function buildVehicles(onlyF1 = false) {
       mPos[i * 3] += 0.02 * Math.sin(t * 1.3 + mSeed[i] * 20) * dt;
     }
     mGeo.attributes.position.needsUpdate = true; mGeo.attributes.aLife.needsUpdate = true;
-    moteMat.uniforms.uT.value = t; moteMat.uniforms.uA.value = ground; headMat.uniforms.uT.value = t; headMat.uniforms.uA.value = ground * flick; headMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6); moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
-    if (moteMat.blending !== (dark ? THREE.CustomBlending : THREE.NormalBlending)) { moteMat.blending = headMat.blending = dark ? THREE.CustomBlending : THREE.NormalBlending; headMat.needsUpdate = true; moteMat.needsUpdate = true; }
+    moteMat.uniforms.uT.value = t; moteMat.uniforms.uA.value = ground; headMat.uniforms.uT.value = t; headMat.uniforms.uA.value = ground; headMat.uniforms.uScale.value = 700 + 500 * Math.random();   // crackle headMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x6a5cff); moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
+    if (moteMat.blending !== (dark ? THREE.CustomBlending : THREE.NormalBlending)) { moteMat.blending = headMat.blending = hotMat.blending = dark ? THREE.CustomBlending : THREE.NormalBlending; headMat.needsUpdate = hotMat.needsUpdate = true; moteMat.needsUpdate = true; }
     // the circle dims a little while the page scrolls
     spell += (1 - 0.4 * go - spell) * (1 - Math.pow(0.03, dt));
     outerRing.rotation.y = t * 0.05; innerRing.rotation.y = -t * 0.09; band.rotation.y = -t * 0.02;
@@ -539,10 +559,11 @@ export function buildVehicles(onlyF1 = false) {
     const w = 0.6 + 0.9 * go;
     trails.forEach(tr => { const k = tr.userData.k; const g = tr.userData.ground ? ground : 1; tr.visible = trailLen > 0.03 && g > 0.05; tr.scale.set(Math.max(trailLen, 0.001) * (tr.userData.ground ? 0.55 * g : 1) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
     magic.visible = ground > 0.01;
-    starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.5 * rip * flick)); chainMat.linewidth = (1.1 + 2.6 * rip * flick) * DPR;
+    starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.2 * rip)); chainMat.linewidth = (1.1 + 0.6 * rip) * DPR;
+    hotMat.opacity = ground * flick;
     const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;
     if (starMat.blending !== mb) { starMat.blending = chainMat.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = true; }
-    starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? hot : hotL, rip * 0.75);
+    starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? hot : hotL, rip * 0.35);
 
     smMat.uniforms.uColor.value.set(dark ? 0xd9dce3 : 0x8a8f99);
     smAcc += (6 + 70 * go) * dt;
