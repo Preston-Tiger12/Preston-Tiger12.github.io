@@ -71,7 +71,7 @@ function route() {
   const pages = [...(home ? [["home", "Home"], ["about", "About"]] : []), ...projects.map(x => [x.id, x.tab])];
   const on = id => (isPage ? id === p : p && p.id === id);
   $("#tabs").innerHTML = pages.map(([id, name], i) =>
-    `<a href="#${esc(id)}" ${on(id) ? 'aria-current="page"' : ""} style="--dy:${[0, -6, 5, -3, 6, -4][i % 6]}px"><i class="ts" aria-hidden="true"></i><span class="tn">${pad(i + 1)}</span>${esc(name)}</a>`).join("");
+    `<a href="#${esc(id)}" ${on(id) ? 'aria-current="page"' : ""} style="--dy:${[0, -6, 5, -3, 6, -4][i % 6]}px"><i class="ts" aria-hidden="true">${constellation(id)}</i><span class="tn">${pad(i + 1)}</span>${esc(name)}</a>`).join("");
   drawConstellation();
   $("#menuLinks").innerHTML = [...pages.map(([id, name]) => [`#${id}`, name, ""]), ...(home ? [["#home", "Contact", "contact"]] : [])]
     .map(([href, name, to], i) => `<a href="${esc(href)}" ${to ? `data-scroll="${to}"` : ""} ${!to && on(href.slice(1)) ? 'aria-current="page"' : ""} style="--i:${i}"><span class="mn">${pad(i + 1)}</span><span class="mt">${esc(name)}</span></a>`).join("");
@@ -84,15 +84,34 @@ function route() {
   goTop();
 }
 
-// the page tabs as a constellation: a fine line joins each tab's star to the next
+// each page tab is a star; the current page's star opens into its own constellation (stars joined into a picture)
+const FIGURES = {   // 24 x 24 box: star points, then the lines between them as index pairs
+  home: [[[4, 20], [20, 20], [4, 11], [20, 11], [12, 3], [10, 20], [10, 14], [14, 14], [14, 20]], [[0, 1], [0, 2], [1, 3], [2, 4], [4, 3], [5, 6], [6, 7], [7, 8]]],
+  about: [[[12, 3], [12, 9], [4, 12], [20, 12], [12, 15], [7, 22], [17, 22]], [[0, 1], [1, 2], [1, 3], [1, 4], [4, 5], [4, 6]]],
+  "energy-harvesting": [[[12, 7], [16.3, 9.5], [16.3, 14.5], [12, 17], [7.7, 14.5], [7.7, 9.5], [12, 1], [23, 12], [12, 23], [1, 12]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [1, 7], [3, 8], [5, 9]]],   // a sun
+  "piezo-harvester": [[[15, 2], [7, 13], [12, 13], [9, 22], [18, 10], [13, 10]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]],
+  _: [[[12, 3], [4, 19], [20, 19], [12, 13]], [[0, 1], [1, 2], [2, 0], [0, 3]]],
+};
+const SPARK = "M0-1C.1-.14.14-.1 1 0C.14.1.1.14 0 1C-.1.14-.14.1-1 0C-.14-.1-.1-.14 0-1Z";
+function constellation(id) {
+  const [pts, links] = FIGURES[id] || FIGURES._;
+  const lines = links.map(([a, b], i) => `<line style="--i:${i}" x1="${pts[a][0]}" y1="${pts[a][1]}" x2="${pts[b][0]}" y2="${pts[b][1]}" pathLength="1"/>`).join("");
+  const stars = pts.map(([x, y], i) => `<circle style="--i:${i}" cx="${x}" cy="${y}" r="${i % 3 ? 1.1 : 1.5}"/>`).join("");
+  return `<svg viewBox="-2 -2 28 28"><g transform="translate(12 12) scale(4)"><path class="c-one" d="${SPARK}"/></g><g class="c-lines">${lines}</g><g class="c-stars">${stars}</g></svg>`;
+}
+// dotted links from tab to tab, trimmed so they stop at the edge of each star or constellation
 function drawConstellation() {
   const nav = $("#tabs"); if (!nav) return;
   requestAnimationFrame(() => {
-    const box = nav.getBoundingClientRect(), pts = [...nav.querySelectorAll(".ts")].map(t => { const r = t.getBoundingClientRect(); return `${(r.left + r.width / 2 - box.left).toFixed(1)},${(r.top + r.height / 2 - box.top).toFixed(1)}`; });
+    const box = nav.getBoundingClientRect();
+    const ts = [...nav.querySelectorAll(".ts")].map(t => { const r = t.getBoundingClientRect(), big = !!t.closest("[aria-current]");
+      return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top, gap: big ? r.width / 2 + 3 : 7 }; });
     let svg = nav.querySelector(".nav-lines");
     if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.classList.add("nav-lines"); svg.setAttribute("aria-hidden", "true"); nav.prepend(svg); }
     svg.setAttribute("viewBox", `0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}`);
-    svg.innerHTML = pts.length > 1 ? `<polyline points="${pts.join(" ")}"/>` : "";
+    svg.innerHTML = ts.slice(1).map((b, i) => { const a = ts[i], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+      if (l <= a.gap + b.gap) return "";
+      return `<line x1="${(a.x + dx / l * a.gap).toFixed(1)}" y1="${(a.y + dy / l * a.gap).toFixed(1)}" x2="${(b.x - dx / l * b.gap).toFixed(1)}" y2="${(b.y - dy / l * b.gap).toFixed(1)}"/>`; }).join("");
   });
 }
 addEventListener("resize", drawConstellation);
