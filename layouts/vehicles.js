@@ -505,7 +505,7 @@ export function buildVehicles(onlyF1 = false) {
         if (j < TK) { put(e, A, j * 6); A[j * 6 + 1] = 0.003; } if (j > 0) { put(e, A, j * 6 - 3); A[j * 6 - 2] = 0.003; } } pos.needsUpdate = true; } });
     hGeo.attributes.position.needsUpdate = hGeo.attributes.aLife.needsUpdate = true; };
   castTo(0);
-  let castT = -1;                                       // seconds since casting began; -1 until the page has loaded and the car is on its floor
+  let castT = -1, castAt = 0;                           // cast clock (0.6 x real seconds), -1 until the page has loaded and the car is on its floor
   // motes: small white stars that float up off the circle, drift outwards, twinkle and fade
   const MOTES = 180, mPos = new Float32Array(MOTES * 3), mVel = new Float32Array(MOTES * 3), mLife = new Float32Array(MOTES), mSeed = new Float32Array(MOTES), mRate = new Float32Array(MOTES);
   for (let i = 0; i < MOTES; i++) mSeed[i] = Math.random();
@@ -540,9 +540,10 @@ export function buildVehicles(onlyF1 = false) {
     wheelSpinners.forEach(w => { w.rotation.z -= (2.2 + motion * 26) * dt; });   // a steady roll at rest, faster with scroll speed
 
     // cast once the loading screen has gone and the floor is showing; undo it when the car is taken apart, so it recasts on the way back
-    if (castT < 0 && ground > 0.3 && !document.querySelector(".loader")) castT = 0;
+    if (castT < 0 && ground > 0.3 && !document.querySelector(".loader")) { castT = 0; castAt = t; }
     else if (castT >= 0 && ground < 0.12) { castT = -1; castTo(0); }
-    if (castT >= 0 && castT < 5.9) { castT += dt * 0.6; castTo(castT); }   // 0.6: the whole cast takes about 7 s
+    // timed by the real clock, not the frame step, so slow frames while the page warms up can't drag it out (whole cast about 7 s)
+    if (castT >= 0 && castT < 7.3) { castT = Math.min(7.3, (t - castAt) * 0.6); castTo(castT); }
     // the rip: the whole circle runs a little hot while it is cast, then cools to a fine line
     const rip = castT < 0 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
     // motes: a burst while the circle is cast, then a gentle, steady drift
@@ -585,13 +586,13 @@ export function buildVehicles(onlyF1 = false) {
     magic.visible = ground > 0.01;
     starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.2 * rip)); chainMat.linewidth = (1.1 + 0.6 * rip) * DPR;
     // the star burns cyan from its first stroke, then cools to gold with the rest
-    const burn = castT < 1.7 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 1.6);
-    starLine.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.55 * burn)); starLine.linewidth = (1.1 + 1.3 * burn) * DPR;
+    const burn = castT < 1.7 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 3);
+    starLine.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.65 * burn)); starLine.linewidth = (1.1 + 2.2 * burn) * DPR;
     hotMat.opacity = ground * flick;
     const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;
     if (starMat.blending !== mb) { starMat.blending = chainMat.blending = starLine.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = starLine.needsUpdate = true; }
     starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? hotD : hotL, rip * 0.35);
-    starLine.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? cyan : cyanL, burn * 0.9);
+    starLine.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? cyan : cyanL, burn);
 
     smMat.uniforms.uColor.value.set(dark ? 0xd9dce3 : 0x8a8f99);
     smAcc += (6 + 70 * go) * dt;
