@@ -119,7 +119,7 @@ export function buildVehicles() {
   const S = 0.0065, OX = -0.065;                       // 360 cm wheelbase -> 2.34 units, centred where the old car sat
   const toSite = (x, y, z) => [x * S + OX, z * S, -y * S];
   const line = (color, opacity) => new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
-  const EDGE = { livery: line(0x050b24, 0.9), paint: line(0x050b24, 0.9), gold: line(0x4a3600, 0.9), carbon: line(0x1c2230, 0.85) };
+  const EDGE = { livery: line(0x01040f, 1), paint: line(0x01040f, 1), gold: line(0x2e2100, 1), carbon: line(0x0e121b, 1) };
   const STRIPE = [37, 39];                             // pinstripe heights, cm: MCL38 splits colour over black at the sidepod shoulder
   // look: the old car's materials (clearcoat livery, carbon weave, gold rims, titanium), on Pres's geometry
   const ds = m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };   // the figure's shells are open in places
@@ -135,7 +135,7 @@ export function buildVehicles() {
     sh.uniforms.uBlue = { value: cBlue }; sh.uniforms.uGold = { value: cGold }; sh.uniforms.uDark = { value: cDark };
     sh.vertexShader = "varying float vH; varying vec3 vN0;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vH = position.y; vN0 = normal;");
     sh.fragmentShader = "uniform float uLo, uHi; uniform vec3 uBlue, uGold, uDark; varying float vH; varying vec3 vN0;\n" + sh.fragmentShader.replace("#include <color_fragment>",
-      "#include <color_fragment>\n float aa = fwidth(vH);\n vec3 lv = mix(uDark, uGold, smoothstep(uLo - aa, uLo + aa, vH));\n lv = mix(lv, uBlue, smoothstep(uHi - aa, uHi + aa, vH));\n float up = normalize(vN0).y;\n lv *= mix(0.48, 1.06, smoothstep(-0.2, 0.85, up));\n diffuseColor.rgb *= lv;");
+      "#include <color_fragment>\n float aa = fwidth(vH);\n vec3 lv = mix(uDark, uGold, smoothstep(uLo - aa, uLo + aa, vH));\n lv = mix(lv, uBlue, smoothstep(uHi - aa, uHi + aa, vH));\n float up = normalize(vN0).y;\n lv *= mix(0.36, 1.05, smoothstep(-0.2, 0.85, up));\n diffuseColor.rgb *= lv;");
   };
     }
   }
@@ -244,7 +244,7 @@ export function buildVehicles() {
         geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       }
       const mesh = new THREE.Mesh(geo, M[mk]); holder.add(mesh);
-      if (EDGE[mk]) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), EDGE[mk]));
+      if (EDGE[mk]) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 15), EDGE[mk]));
     }
   }
   // floor: kept from the old car (plate plus side fences), stretched to this car's length
@@ -252,7 +252,7 @@ export function buildVehicles() {
   C.floor.add(put(new THREE.Mesh(slab([[0.95, -0.28], [0.95, 0.28], [0.55, 0.6], [-1.38, 0.62], [-1.6, 0.42], [-1.6, -0.42], [-1.38, -0.62], [0.55, -0.6]], 0.02), carbon), 0, 0.05, 0));
   for (const s of [1, -1]) C.floor.add(put(new THREE.Mesh(fin([[0.5, 0.05], [-1.3, 0.05], [-1.3, 0.1], [0.4, 0.08]], 0.01), carbon), 0, 0, s * 0.61));
   C.floor.scale.set(1.06, 1, 0.92); C.floor.position.x = -0.02;
-  C.floor.traverse(o => { if (!o.isMesh) return; o.material = M.paint; o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 20), EDGE.paint)); });
+  C.floor.traverse(o => { if (!o.isMesh) return; o.material = M.paint; o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 15), EDGE.paint)); });
   BOX.floor = { lo: [-1.72, 0.04, -0.57], hi: [1.0, 0.1, 0.57] };
   const REAR_X = WHEEL.wheelRL[0], TRACK = Math.abs(WHEEL.wheelRL[2]);
   f1.position.y = -0.4;
