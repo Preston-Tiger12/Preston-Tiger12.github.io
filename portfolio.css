@@ -257,6 +257,10 @@ html.menu-open .cursor{border-color:#fff}
 .space svg{position:absolute;left:0;top:0;width:100%;height:130vh;will-change:transform}
 .space .mk{fill:#fff;stroke:none}
 .space .tw{animation:spTwinkle 6s ease-in-out infinite}
+.space .meteor{position:absolute;left:0;top:0;height:3px;border-radius:3px;transform-origin:100% 50%;opacity:0;
+  background:linear-gradient(90deg,rgba(120,100,255,0),rgba(150,140,255,.45) 40%,rgba(200,210,255,.95) 85%,#fff);
+  box-shadow:0 0 10px 2px rgba(120,130,255,.55),0 0 26px 6px rgba(110,90,255,.25)}
+.space .meteor::after{content:"";position:absolute;right:-5px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 12px 4px rgba(180,195,255,1),0 0 30px 10px rgba(130,140,255,.5)}
 @keyframes spTwinkle{0%,100%{opacity:.9}50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.space .tw{animation:none}}
 :root[data-theme="dark"] body.is-home .space{display:block}

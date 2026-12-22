@@ -5,7 +5,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildF1 } from "./vehicles.js";
 import { FACTS } from "./mcl38.js";
 import { makeFloor } from "./floor.js";
-import { skyMarkup } from "./space.js";
+import { skyMarkup, meteors } from "./space.js";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -155,6 +155,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   hooks.onOpen?.();
 
   const stage = el.querySelector(".insp-stage");
+  const stopMeteors = meteors(el.querySelector(".space"));
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
@@ -280,7 +281,7 @@ export function openInspector(parts, focusId, hooks = {}) {
 
   let closing = false;
   const close = () => {
-    if (closing) return; closing = true;
+    if (closing) return; closing = true; stopMeteors();
     cancelAnimationFrame(raf); removeEventListener("resize", resize); removeEventListener("keydown", onKey);
     el.classList.remove("on"); el.classList.add("closing"); document.documentElement.classList.remove("insp-open");
     hooks.onClose?.();
