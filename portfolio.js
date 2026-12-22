@@ -22,6 +22,22 @@ async function load() {
   projects = await Promise.all(ids.map(id =>
     fetch(`projects/${id}/project.json`).then(r => r.json()).then(p => ({ ...p, dir: `projects/${id}/` }))));
   route();
+  setTimeout(warm, 2500);
+}
+
+// once the first page has settled, fetch the other tabs' code and images one at a time in idle moments,
+// so switching tabs doesn't wait on the network; skipped when the visitor has asked to save data
+function warm() {
+  const c = navigator.connection;
+  if (c?.saveData || /2g/.test(c?.effectiveType || "")) return;
+  const mods = new Set(["./layouts/home.js", "./layouts/orbit-scene.js", "./layouts/inspect.js", ...projects.filter(p => p.layout).map(p => `./layouts/${p.layout}.js`)]);
+  const imgs = new Set(projects.flatMap(p => (JSON.stringify(p).match(/[\w.-]+\.(?:webp|png|jpe?g|avif)\b/g) || []).map(f => p.dir + f)));
+  const fetchImg = u => new Promise(done => { const im = new Image(); im.fetchPriority = "low"; im.onload = im.onerror = done; im.src = u; });
+  const urls = [...imgs], jobs = [...mods].map(m => () => import(m));
+  for (let i = 0; i < urls.length; i += 4) jobs.push(() => Promise.all(urls.slice(i, i + 4).map(fetchImg)));
+  const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 200);   // the home page animates every frame, so true idle can be rare
+  const next = () => { const job = jobs.shift(); if (job) job().catch(() => {}).finally(() => idle(next)); };
+  idle(next);
 }
 
 const PAGES = ["home", "about"];
@@ -203,7 +219,7 @@ async function render(p) {
 }
 
 let booted = false, orbitMod = null;
-function hideOrbit() { orbitMod?.orbit().hide(); }
+function hideOrbit() { orbitMod?.release(); }
 
 async function renderPage(kind) {
   if (cleanup) { cleanup(); cleanup = null; }

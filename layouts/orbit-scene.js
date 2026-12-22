@@ -31,6 +31,8 @@ const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(pr
 
 let inst = null;
 export function orbit() { return inst || (inst = create()); }
+// frees the scene's GPU memory and loops while the visitor is on a project page; orbit() rebuilds it on return
+export function release() { inst?.dispose(); inst = null; }
 
 function create() {
   const host = document.createElement("div");
@@ -95,7 +97,8 @@ function create() {
   let pinned = null;  // a pose that overrides scroll (route transitions, menu)
   let spinA = 0;
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
-  addEventListener("pointermove", e => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1; }, { passive: true });
+  const onPointer = e => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1; };
+  addEventListener("pointermove", onPointer, { passive: true });
 
   const measure = () => { anchorY = anchors.map(a => a.y()); };
   const targetAt = sy => {
@@ -199,7 +202,8 @@ function create() {
       else if (ms < 12 && DPR < MAX_DPR) { DPR = Math.min(MAX_DPR, DPR + 0.1); renderer.setPixelRatio(DPR); renderer.setSize(W, H, false); cool = 3; } }
   };
   raf = requestAnimationFrame(frame);
-  document.addEventListener("visibilitychange", () => { visible = !document.hidden; last = performance.now(); });
+  const onVis = () => { visible = !document.hidden; last = performance.now(); };
+  document.addEventListener("visibilitychange", onVis);
 
   if (new URLSearchParams(location.search).has("debug")) window.__orbit = { cur, tgt, MODELS, frame: t => draw(t), renderer };
 
@@ -211,7 +215,14 @@ function create() {
     onFrame(fn) { hooks.add(fn); return () => hooks.delete(fn); },
     hide() { host.hidden = true; anchors = []; pinned = null; },
     get host() { return host; },
+    dispose() {
+      cancelAnimationFrame(raf); themeObs.disconnect(); hooks.clear();
+      removeEventListener("pointermove", onPointer); removeEventListener("resize", resize); document.removeEventListener("visibilitychange", onVis);
+      const free = m => { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); };
+      scene.traverse(o => { o.geometry?.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(free); });
+      envRT?.dispose(); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss(); host.remove();
+    },
   };
 }
 
-function stub() { return { setAnchors() {}, refresh() {}, pin() {}, onFrame() { return () => {}; }, hide() {}, host: null }; }
+function stub() { return { setAnchors() {}, refresh() {}, pin() {}, onFrame() { return () => {}; }, hide() {}, dispose() {}, host: null }; }
