@@ -54,13 +54,20 @@ export function meteors(el) {
     timer = setTimeout(shoot, 3500 + Math.random() * 7000);
     if (document.hidden || getComputedStyle(el).display === "none") return;
     const w = innerWidth, h = innerHeight, left = Math.random() < 0.7;   // most fall right to left, like the reference
-    const a = (left ? 180 - 14 - Math.random() * 22 : 14 + Math.random() * 22), len = 220 + Math.random() * 220, dist = 380 + Math.random() * 420;
-    const x = left ? w * (0.35 + Math.random() * 0.65) : w * Math.random() * 0.65, y = h * Math.random() * 0.45;
-    const m = document.createElement("i"); m.className = "meteor"; m.style.width = len + "px";
-    el.append(m);
-    const at = (d, k) => `translate(${x}px, ${y}px) rotate(${a}deg) translateX(${d}px) scaleX(${k})`;
-    m.animate([{ transform: at(0, 0.15), opacity: 0 }, { transform: at(dist * 0.25, 1), opacity: 1, offset: 0.25 }, { transform: at(dist, 0.6), opacity: 0 }],
-      { duration: 1100 + Math.random() * 700, easing: "cubic-bezier(.3,.1,.6,1)" }).onfinish = () => m.remove();
+    const a0 = left ? 180 - 14 - Math.random() * 22 : 14 + Math.random() * 22, r = Math.random();
+    const n = r < 0.5 ? 1 : r < 0.8 ? 2 : 3;          // usually one, sometimes a small shower of two or three
+    const x0 = left ? w * (0.35 + Math.random() * 0.65) : w * Math.random() * 0.65, y0 = h * Math.random() * 0.4;
+    for (let i = 0; i < n; i++) {
+      // a shower runs near-parallel, spread across its path and a beat apart
+      const a = a0 + (Math.random() - 0.5) * 6, side = (i ? (Math.random() < 0.5 ? -1 : 1) : 0) * (50 + Math.random() * 90);
+      const rad = (a0 + 90) * Math.PI / 180, x = x0 + Math.cos(rad) * side + (Math.random() - 0.5) * 80, y = y0 + Math.sin(rad) * side;
+      const len = (220 + Math.random() * 220) * (i ? 0.7 : 1), dist = 380 + Math.random() * 420;
+      const m = document.createElement("i"); m.className = "meteor"; m.style.width = len + "px";
+      el.append(m);
+      const at = (d, k) => `translate(${x}px, ${y}px) rotate(${a}deg) translateX(${d}px) scaleX(${k})`;
+      m.animate([{ transform: at(0, 0.15), opacity: 0 }, { transform: at(dist * 0.25, 1), opacity: 1, offset: 0.25 }, { transform: at(dist, 0.6), opacity: 0 }],
+        { duration: 1100 + Math.random() * 700, delay: i * (120 + Math.random() * 380), easing: "cubic-bezier(.3,.1,.6,1)", fill: "backwards" }).onfinish = () => m.remove();
+    }
   };
   timer = setTimeout(shoot, 1500 + Math.random() * 2500);
   return () => { live = false; clearTimeout(timer); el.querySelectorAll(".meteor").forEach(m => m.remove()); };
