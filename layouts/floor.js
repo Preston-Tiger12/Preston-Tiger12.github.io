@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
-export function makeFloor({ radius = 2.7, reflect = true } = {}) {
+export function makeFloor({ radius = 3.2, reflect = true } = {}) {
   const FLOOR_R = radius;
   const floorShader = {
     name: "GlossFloor",
