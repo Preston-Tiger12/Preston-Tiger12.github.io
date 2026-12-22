@@ -356,8 +356,8 @@ export function buildVehicles(onlyF1 = false) {
   decal(C.nose, meshOf(C.nose, o => o.material === polished), STAR, [1.12, 0.33, 0], [-Math.PI / 2, 0, 0], [0.16, 0.16, 0.3]);
   const REAR_X = -1.18, TRACK = 0.6;
   f1.position.y = -0.4;
-  // Effects scale with on-screen motion (0 at rest, up to ~4 while scrolling): at rest a faint wisp and short
-  // trails, while moving denser smoke and long trails.
+  // Effects scale with on-screen motion (0 at rest, up to ~4 while scrolling): at rest a faint wisp of smoke and the
+  // magic circle, while moving denser smoke and long trails.
   const FX = [];                                         // hidden by the inspector, which shows the car standing still
 
   // trail lines off the wing tips: crossed ribbons (one flat, one upright) so they read from any angle
@@ -411,19 +411,56 @@ export function buildVehicles(onlyF1 = false) {
         if (a < 0.004) discard; gl_FragColor = vec4(uColor, a); }`,
   });
   const smoke = new THREE.Points(smGeo, smMat); smoke.frustumCulled = false; f1.add(smoke); FX.push(smoke);
-  let smNext = 0, smAcc = 0, trailLen = 0.4, glow = 0.3;
+  // magic circle on the ground round the car while it rests: an outer chain of stars and an inner six-pointed star,
+  // turning slowly in opposite directions; it gives way to the speed trails when the page scrolls
+  const keepAlpha = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+  const starMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, ...keepAlpha,
+    uniforms: { uA: { value: 0 }, uT: { value: 0 }, uColor: { value: new THREE.Color(0xffe9b0) }, uScale: { value: 300 } },
+    vertexShader: `attribute float aSeed; uniform float uScale, uT; varying float vTw;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        vTw = 0.6 + 0.4 * sin(uT * (1.2 + aSeed) + aSeed * 40.0);
+        gl_PointSize = uScale * (0.16 + 0.1 * aSeed) / -mv.z; }`,
+    fragmentShader: `uniform float uA; uniform vec3 uColor; varying float vTw;
+      void main(){ vec2 c = (gl_PointCoord - 0.5) * 2.0;
+        float cross = max(exp(-abs(c.x) * 14.0) * exp(-abs(c.y) * 2.6), exp(-abs(c.y) * 14.0) * exp(-abs(c.x) * 2.6));
+        float a = (cross + exp(-dot(c, c) * 18.0)) * vTw * uA; if (a < 0.01) discard; gl_FragColor = vec4(uColor, a); }`,
+  });
+  const chainMat = new THREE.LineBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0, depthWrite: false, ...keepAlpha });
+  const magic = new THREE.Group(); magic.position.set(0.05, 0.006, 0); f1.add(magic); FX.push(magic);
+  const ring = (n, r, linkAll) => {
+    const g = new THREE.Group(), pos = [], seed = [], seg = [];
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); seed.push(Math.random()); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("aSeed", new THREE.Float32BufferAttribute(seed, 1));
+    g.add(new THREE.Points(geo, starMat));
+    const link = (i, j) => seg.push(pos[i * 3], 0, pos[i * 3 + 2], pos[j * 3], 0, pos[j * 3 + 2]);
+    if (linkAll) for (let i = 0; i < n; i++) link(i, (i + 1) % n);
+    else for (let i = 0; i < n; i++) link(i, (i + 2) % n);           // every other star: two triangles, a six-pointed star
+    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(seg, 3));
+    g.add(new THREE.LineSegments(lg, chainMat)); magic.add(g); return g;
+  };
+  const outerRing = ring(30, 2.25, true), innerRing = ring(6, 1.7, false);
+  let spell = 1;
+  let smNext = 0, smAcc = 0, trailLen = 0, glow = 0;
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
   const f1Tick = (dt, motion, now, dark) => {
     const go = Math.min(1, motion / 1.5), t = now / 1000;
     wheelSpinners.forEach(w => { w.rotation.z -= motion * 26 * dt; });
 
-    // trails: quick to stretch when scrolling starts, slow to settle back
-    const target = 0.4 + 2.8 * go;
+    // at rest: the magic circle; scrolling: it fades and the trails stretch out (quick to grow, slow to settle back)
+    spell += (1 - Math.min(1, go * 1.6) - spell) * (1 - Math.pow(0.03, dt));
+    magic.visible = spell > 0.01;
+    outerRing.rotation.y = t * 0.05; innerRing.rotation.y = -t * 0.09;
+    starMat.uniforms.uA.value = spell * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = spell * (dark ? 0.35 : 0.45);
+    const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;
+    if (starMat.blending !== mb) { starMat.blending = chainMat.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = true; }
+    starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6);
+    const target = 2.8 * go;
     trailLen += (target - trailLen) * (target > trailLen ? 1 - Math.pow(0.02, dt) : 1 - Math.pow(0.4, dt));
-    glow += (0.3 + 0.7 * go - glow) * (1 - Math.pow(0.05, dt));
+    glow += (go - glow) * (1 - Math.pow(0.05, dt));
     trailMat.uniforms.uK.value = glow;
     const w = 0.6 + 0.9 * go;
-    trails.forEach(tr => { const k = tr.userData.k; tr.scale.set(trailLen * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
+    trails.forEach(tr => { const k = tr.userData.k; tr.visible = trailLen > 0.03; tr.scale.set(Math.max(trailLen, 0.001) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
 
     smMat.uniforms.uColor.value.set(dark ? 0xd9dce3 : 0x8a8f99);
     smAcc += (6 + 70 * go) * dt;
