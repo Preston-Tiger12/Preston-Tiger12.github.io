@@ -443,6 +443,7 @@ export function buildVehicles(onlyF1 = false) {
   const chainMat = new LineMaterial({ color: 0xffe9b0, linewidth: 1.1 * DPR, transparent: true, opacity: 0, depthWrite: false, ...keepAlpha });
   const fat = seg => { const g = new LineSegmentsGeometry(); g.setPositions(seg); const l = new LineSegments2(g, chainMat); l.frustumCulled = false; return l; };
   const magic = new THREE.Group(); magic.position.set(0.05, 0.006, 0); f1.add(magic); FX.push(magic);
+  const starLine = chainMat.clone();                    // the six-pointed star has its own line so it can burn cyan as it is drawn
   const ring = (n, r, linkAll) => {
     const g = new THREE.Group(), pos = [], seed = [], seg = [];
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); seed.push(Math.random()); }
@@ -452,7 +453,7 @@ export function buildVehicles(onlyF1 = false) {
     if (linkAll) for (let i = 0; i < n; i++) link(i, (i + 1) % n);
     else [0, 2, 4, 0].forEach((v, i, a) => i && link(a[i - 1], v)), [1, 3, 5, 1].forEach((v, i, a) => i && link(a[i - 1], v));   // two triangles, a six-pointed star
     const l = fat(seg); g.add(l); magic.add(g);
-    if (!linkAll) { l.userData.strokes = [[0, 1, 2], [3, 4, 5]]; l.userData.seg = Float32Array.from(seg); }   // traced as two pens, one per triangle
+    if (!linkAll) { l.userData.strokes = [[0, 1, 2], [3, 4, 5]]; l.userData.seg = Float32Array.from(seg); l.material = starLine; }   // traced as two pens, one per triangle
     return g;
   };
   const outerRing = ring(30, 2.25, true), innerRing = ring(6, 1.7, false);
@@ -466,15 +467,15 @@ export function buildVehicles(onlyF1 = false) {
   band.add(fat(ticks));
   // casting: once the page has loaded, each line traces itself and the stars appear in turn, outside in
   const castPlan = [[band.children[0], 0, 1.1], [band.children[1], 0.15, 1.25], [band.children[3], 0.5, 1.7], [outerRing.children[0], 0.9, 2.1],
-    [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.7, 3.3], [innerRing.children[1], 1.7, 3.3]]
+    [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.7, 4.3], [innerRing.children[1], 1.7, 4.3]]
     .map(([o, a, b]) => ({ o, a, b, fat: o.isLineSegments2, n: o.isLineSegments2 ? o.geometry.attributes.instanceStart.count : o.geometry.attributes.position.count }));
   // the tip of each ring is a fizzing white-hot spark, trailed by a short thick glowing tail that cools a moment after it passes
   outerRing.children[1].userData.r = 2.25;
   // every pen has a path: a point along it for 0..1 of its progress, in its own ring's frame
   const heads = [];
   castPlan.forEach(c => { const u = c.o.userData;
-    if (u.r) heads.push({ c, at: e => [Math.cos(e * Math.PI * 2) * u.r, Math.sin(e * Math.PI * 2) * u.r] });
-    else if (u.strokes) u.strokes.forEach(st => heads.push({ c, at: e => { const f = Math.min(e, 1) * st.length, k = Math.min(st.length - 1, Math.floor(f)), w = f - k, o = st[k] * 6, S = u.seg;
+    if (u.r) heads.push({ c, star: false, at: e => [Math.cos(e * Math.PI * 2) * u.r, Math.sin(e * Math.PI * 2) * u.r] });
+    else if (u.strokes) u.strokes.forEach(st => heads.push({ c, star: true, at: e => { const f = Math.min(e, 1) * st.length, k = Math.min(st.length - 1, Math.floor(f)), w = f - k, o = st[k] * 6, S = u.seg;
       return [S[o] + (S[o + 3] - S[o]) * w, S[o + 2] + (S[o + 5] - S[o + 2]) * w]; } })); });
   const hPos = new Float32Array(heads.length * 3), hLife = new Float32Array(heads.length);
   const hGeo = new THREE.BufferGeometry(); hGeo.setAttribute("position", new THREE.BufferAttribute(hPos, 3));
@@ -484,8 +485,8 @@ export function buildVehicles(onlyF1 = false) {
   const tails = heads.map(() => { const g = new LineSegmentsGeometry(); g.setPositions(new Float32Array(TK * 6)); g.setColors(new Float32Array(TK * 6));
     const l = new LineSegments2(g, hotMat); l.frustumCulled = false; l.visible = false; magic.add(l); return l; });
   const tailTint = dark => { const c = new THREE.Color(), w = new THREE.Color(0xffffff);
-    tails.forEach(l => { const col = l.geometry.attributes.instanceColorStart.data; for (let j = 0; j < TK; j++) for (let h = 0; h < 2; h++) {
-      const k = ((j + h) / TK) ** 1.6; dark ? c.copy(hot).multiplyScalar(k) : c.copy(w).lerp(hotL, k); c.toArray(col.array, j * 6 + h * 3); }
+    tails.forEach((l, i) => { const hot = heads[i].star ? (dark ? cyan : cyanL) : (dark ? hotD : hotL); const col = l.geometry.attributes.instanceColorStart.data; for (let j = 0; j < TK; j++) for (let h = 0; h < 2; h++) {
+      const k = ((j + h) / TK) ** 1.6; dark ? c.copy(hot).multiplyScalar(k) : c.copy(w).lerp(hot, k); c.toArray(col.array, j * 6 + h * 3); }
       col.needsUpdate = true; }); };
   // rings sweep in and slow as they close; the star's straight strokes are drawn at an even, deliberate pace
   const ease = (p, c) => { const k = Math.min(1, Math.max(0, (p - c.a) / (c.b - c.a))); return c.o.userData.strokes ? k * k * (3 - 2 * k) : 1 - (1 - k) ** 3; };
@@ -524,10 +525,14 @@ export function buildVehicles(onlyF1 = false) {
   });
   const motes = new THREE.Points(mGeo, moteMat); motes.frustumCulled = false; magic.add(motes);
   const headMat = moteMat.clone(); headMat.uniforms.uScale.value = 900;
-  for (let k = 0; k < 2; k++) { const sp = new THREE.Points(hGeo, headMat); sp.frustumCulled = false; magic.add(sp); }   // drawn twice: twice as bright
+  // tips drawn twice (twice as bright): white for the rings, cyan for the star's two pens, sharing one set of positions
+  const nRing = heads.filter(h => !h.star).length, cyanHead = headMat.clone();
+  for (const [m, from, to] of [[headMat, 0, nRing], [cyanHead, nRing, heads.length]]) {
+    const g = new THREE.BufferGeometry(); for (const k in hGeo.attributes) g.setAttribute(k, hGeo.attributes[k]); g.setDrawRange(from, to - from);
+    for (let k = 0; k < 2; k++) { const sp = new THREE.Points(g, m); sp.frustumCulled = false; magic.add(sp); } }
   let mNext = 0, mAcc = 0;
   let spell = 1, tinted = null;
-  const hot = new THREE.Color(0xf2eeff), hotL = new THREE.Color(0x6a5cff);
+  const hotD = new THREE.Color(0xf2eeff), hotL = new THREE.Color(0x6a5cff), cyan = new THREE.Color(0x5ff4ff), cyanL = new THREE.Color(0x00a6d6);
   let smNext = 0, smAcc = 0, trailLen = 0, glow = 0;
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
   const f1Tick = (dt, motion, now, dark, ground = 1) => {   // ground: 1 when the car sits upright on the floor, 0 once it's taken apart or tipped
@@ -537,11 +542,11 @@ export function buildVehicles(onlyF1 = false) {
     // cast once the loading screen has gone and the floor is showing; undo it when the car is taken apart, so it recasts on the way back
     if (castT < 0 && ground > 0.3 && !document.querySelector(".loader")) castT = 0;
     else if (castT >= 0 && ground < 0.12) { castT = -1; castTo(0); }
-    if (castT >= 0 && castT < 4.9) { castT += dt * 0.6; castTo(castT); }   // 0.6: the whole cast takes about 5.5 s
+    if (castT >= 0 && castT < 5.9) { castT += dt * 0.6; castTo(castT); }   // 0.6: the whole cast takes about 7 s
     // the rip: the whole circle runs a little hot while it is cast, then cools to a fine line
-    const rip = castT < 0 ? 0 : castT < 3.3 ? 1 : Math.max(0, 1 - (castT - 3.3) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
+    const rip = castT < 0 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
     // motes: a burst while the circle is cast, then a gentle, steady drift
-    if (castT >= 0) mAcc += (castT < 3.3 ? 16 : 5) * dt;
+    if (castT >= 0) mAcc += (castT < 4.3 ? 16 : 5) * dt;
     if (tinted !== dark) { tinted = dark; tailTint(dark); }
     // fizz: each live tip spits short-lived sparks in all directions
     heads.forEach((c, h) => { if (!hLife[h]) return; c.fz = (c.fz || 0) + 55 * dt;
@@ -561,8 +566,12 @@ export function buildVehicles(onlyF1 = false) {
       mPos[i * 3] += 0.02 * Math.sin(t * 1.3 + mSeed[i] * 20) * dt;
     }
     mGeo.attributes.position.needsUpdate = true; mGeo.attributes.aLife.needsUpdate = true;
-    moteMat.uniforms.uT.value = t; moteMat.uniforms.uA.value = ground; headMat.uniforms.uT.value = t; headMat.uniforms.uA.value = ground; headMat.uniforms.uScale.value = 700 + 500 * Math.random();   // crackle headMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x6a5cff); moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
-    if (moteMat.blending !== (dark ? THREE.CustomBlending : THREE.NormalBlending)) { moteMat.blending = headMat.blending = hotMat.blending = dark ? THREE.CustomBlending : THREE.NormalBlending; headMat.needsUpdate = hotMat.needsUpdate = true; moteMat.needsUpdate = true; }
+    moteMat.uniforms.uT.value = t; moteMat.uniforms.uA.value = ground; moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
+    const crackle = 700 + 500 * Math.random();          // tips flicker in size every frame
+    for (const [m, c] of [[headMat, dark ? 0xffffff : 0x6a5cff], [cyanHead, dark ? 0x7ff8ff : 0x00a6d6]]) {
+      m.uniforms.uT.value = t; m.uniforms.uA.value = ground; m.uniforms.uScale.value = crackle; m.uniforms.uColor.value.set(c); }
+    if (moteMat.blending !== (dark ? THREE.CustomBlending : THREE.NormalBlending)) { moteMat.blending = headMat.blending = cyanHead.blending = hotMat.blending = dark ? THREE.CustomBlending : THREE.NormalBlending;
+      moteMat.needsUpdate = headMat.needsUpdate = cyanHead.needsUpdate = hotMat.needsUpdate = true; }
     // the circle dims a little while the page scrolls
     spell += (1 - 0.4 * go - spell) * (1 - Math.pow(0.03, dt));
     outerRing.rotation.y = t * 0.05; innerRing.rotation.y = -t * 0.09; band.rotation.y = -t * 0.02;
@@ -575,10 +584,14 @@ export function buildVehicles(onlyF1 = false) {
     trails.forEach(tr => { const k = tr.userData.k; const g = tr.userData.ground ? ground : 1; tr.visible = trailLen > 0.03 && g > 0.05; tr.scale.set(Math.max(trailLen, 0.001) * (tr.userData.ground ? 0.55 * g : 1) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
     magic.visible = ground > 0.01;
     starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.2 * rip)); chainMat.linewidth = (1.1 + 0.6 * rip) * DPR;
+    // the star burns cyan from its first stroke, then cools to gold with the rest
+    const burn = castT < 1.7 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 1.6);
+    starLine.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.55 * burn)); starLine.linewidth = (1.1 + 1.3 * burn) * DPR;
     hotMat.opacity = ground * flick;
     const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;
-    if (starMat.blending !== mb) { starMat.blending = chainMat.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = true; }
-    starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? hot : hotL, rip * 0.35);
+    if (starMat.blending !== mb) { starMat.blending = chainMat.blending = starLine.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = starLine.needsUpdate = true; }
+    starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? hotD : hotL, rip * 0.35);
+    starLine.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? cyan : cyanL, burn * 0.9);
 
     smMat.uniforms.uColor.value.set(dark ? 0xd9dce3 : 0x8a8f99);
     smAcc += (6 + 70 * go) * dt;
