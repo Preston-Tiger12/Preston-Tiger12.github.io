@@ -11,6 +11,7 @@ import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 
 const BLUE = 0x1a3fd6, GOLD = 0xe5be01;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;   // then the circle is simply there, and nothing rolls or sparks on its own
 const cBlue = new THREE.Color(0x2350f0), cDark = new THREE.Color(0x17181d), cGold = new THREE.Color(GOLD);
 
 function canvasTex(w, h, draw, flip = true) {
@@ -84,6 +85,48 @@ function tyreGeo(R, w) {
   for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; pts.push(new THREE.Vector2(R - k + Math.cos(a) * k, w / 2 - k + Math.sin(a) * k)); }
   pts.push(new THREE.Vector2(r0, w / 2));
   const g = new THREE.LatheGeometry(pts, 48); g.rotateX(Math.PI / 2); return g;
+}
+
+// Static meshes that sit side by side in the same part with the same material are baked into one mesh: same triangles,
+// far fewer draw calls (every one of them is paid twice, once more for the floor reflection). Parts still move as units.
+function mergeSiblings(root, skip) {
+  const fx = new Set(); skip.forEach(o => o.traverse(q => fx.add(q)));
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3(), buckets = new Map();
+  root.traverse(o => {
+    const g = o.geometry;
+    if (!o.isMesh || o.isInstancedMesh || fx.has(o) || o.userData.decal || o.children.length || !o.visible || Array.isArray(o.material)
+      || g.morphAttributes.position || g.attributes.tangent) return;   // material groups don't matter: each of these has one material
+    const key = [o.parent.uuid, o.material.uuid, o.renderOrder, Object.keys(g.attributes).sort().map(k => k + g.attributes[k].itemSize).join()].join("|");
+    (buckets.get(key) || buckets.set(key, []).get(key)).push(o);
+  });
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    const names = Object.keys(list[0].geometry.attributes), size = k => list[0].geometry.attributes[k].itemSize;
+    const nV = list.reduce((s, m) => s + m.geometry.attributes.position.count, 0);
+    const nI = list.reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count), 0);
+    const out = Object.fromEntries(names.map(k => [k, new Float32Array(nV * size(k))])), idx = nV > 65535 ? new Uint32Array(nI) : new Uint16Array(nI);
+    let base = 0, at = 0;
+    for (const m of list) {
+      const g = m.geometry, n = g.attributes.position.count; m.updateMatrix(); nm.getNormalMatrix(m.matrix);
+      const flip = m.matrix.determinant() < 0;          // a mirrored part: baking the mirror in reverses its winding, so undo that
+      for (const k of names) { const a = g.attributes[k], o = out[k], w = a.itemSize;
+        for (let i = 0; i < n; i++) {
+          if (k === "position") v.fromBufferAttribute(a, i).applyMatrix4(m.matrix).toArray(o, (base + i) * 3);
+          else if (k === "normal") v.fromBufferAttribute(a, i).applyMatrix3(nm).normalize().toArray(o, (base + i) * 3);
+          else for (let c = 0; c < w; c++) o[(base + i) * w + c] = a.getComponent(i, c);
+        } }
+      const src = g.index ? g.index.array : null, len = src ? src.length : n;
+      for (let i = 0; i < len; i += 3) { const p = src ? src[i] : i, q = src ? src[i + 1] : i + 1, r = src ? src[i + 2] : i + 2;
+        idx[at++] = base + p; idx[at++] = base + (flip ? r : q); idx[at++] = base + (flip ? q : r); }
+      base += n;
+    }
+    const geo = new THREE.BufferGeometry();
+    names.forEach(k => geo.setAttribute(k, new THREE.BufferAttribute(out[k], size(k))));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const first = list[0], merged = new THREE.Mesh(geo, first.material);
+    merged.renderOrder = first.renderOrder; merged.castShadow = first.castShadow; merged.receiveShadow = first.receiveShadow;
+    first.parent.add(merged); list.forEach(m => m.removeFromParent());
+  }
 }
 
 export function buildVehicles(onlyF1 = false) {
@@ -477,6 +520,7 @@ export function buildVehicles(onlyF1 = false) {
     if (u.r) heads.push({ c, star: false, at: e => [Math.cos(e * Math.PI * 2) * u.r, Math.sin(e * Math.PI * 2) * u.r] });
     else if (u.strokes) u.strokes.forEach(st => heads.push({ c, star: true, at: e => { const f = Math.min(e, 1) * st.length, k = Math.min(st.length - 1, Math.floor(f)), w = f - k, o = st[k] * 6, S = u.seg;
       return [S[o] + (S[o + 3] - S[o]) * w, S[o + 2] + (S[o + 5] - S[o + 2]) * w]; } })); });
+  const tips = [];                                     // the tip sprites, hidden whenever no pen is drawing
   const hPos = new Float32Array(heads.length * 3), hLife = new Float32Array(heads.length);
   const hGeo = new THREE.BufferGeometry(); hGeo.setAttribute("position", new THREE.BufferAttribute(hPos, 3));
   hGeo.setAttribute("aLife", new THREE.BufferAttribute(hLife, 1)); hGeo.setAttribute("aSeed", new THREE.BufferAttribute(new Float32Array(heads.length).fill(1), 1));
@@ -503,8 +547,9 @@ export function buildVehicles(onlyF1 = false) {
       const e0 = ease(p - LAG, c), tl = tails[i], pos = tl.geometry.attributes.instanceStart.data; tl.visible = c.e - e0 > 0.002;
       if (tl.visible) { const A = pos.array; for (let j = 0; j <= TK; j++) { const e = e0 + (c.e - e0) * j / TK;
         if (j < TK) { put(e, A, j * 6); A[j * 6 + 1] = 0.003; } if (j > 0) { put(e, A, j * 6 - 3); A[j * 6 - 2] = 0.003; } } pos.needsUpdate = true; } });
-    hGeo.attributes.position.needsUpdate = hGeo.attributes.aLife.needsUpdate = true; };
+    hGeo.attributes.position.needsUpdate = hGeo.attributes.aLife.needsUpdate = true; tips.forEach(sp => { sp.visible = hLife.some(Boolean); }); };
   castTo(0);
+  let fxReady = true;                                   // false while the page holds the circle back until its shaders are compiled
   let castT = -1, castAt = 0;                           // cast clock (0.6 x real seconds), -1 until the page has loaded and the car is on its floor
   // motes: small white stars that float up off the circle, drift outwards, twinkle and fade
   const MOTES = 180, mPos = new Float32Array(MOTES * 3), mVel = new Float32Array(MOTES * 3), mLife = new Float32Array(MOTES), mSeed = new Float32Array(MOTES), mRate = new Float32Array(MOTES);
@@ -529,7 +574,7 @@ export function buildVehicles(onlyF1 = false) {
   const nRing = heads.filter(h => !h.star).length, cyanHead = headMat.clone();
   for (const [m, from, to] of [[headMat, 0, nRing], [cyanHead, nRing, heads.length]]) {
     const g = new THREE.BufferGeometry(); for (const k in hGeo.attributes) g.setAttribute(k, hGeo.attributes[k]); g.setDrawRange(from, to - from);
-    for (let k = 0; k < 2; k++) { const sp = new THREE.Points(g, m); sp.frustumCulled = false; magic.add(sp); } }
+    for (let k = 0; k < 2; k++) { const sp = new THREE.Points(g, m); sp.frustumCulled = false; magic.add(sp); tips.push(sp); } }
   let mNext = 0, mAcc = 0;
   let spell = 1, tinted = null;
   const hotD = new THREE.Color(0xf2eeff), hotL = new THREE.Color(0x6a5cff), cyan = new THREE.Color(0x5ff4ff), cyanL = new THREE.Color(0x00a6d6);
@@ -537,17 +582,17 @@ export function buildVehicles(onlyF1 = false) {
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
   const f1Tick = (dt, motion, now, dark, ground = 1) => {   // ground: 1 when the car sits upright on the floor, 0 once it's taken apart or tipped
     const go = Math.min(1, motion / 1.5), t = now / 1000;
-    wheelSpinners.forEach(w => { w.rotation.z -= (2.2 + motion * 26) * dt; });   // a steady roll at rest, faster with scroll speed
+    wheelSpinners.forEach(w => { w.rotation.z -= ((reduced ? 0 : 2.2) + motion * 26) * dt; });   // a steady roll at rest, faster with scroll speed
 
     // cast once the loading screen has gone and the floor is showing; undo it when the car is taken apart, so it recasts on the way back
-    if (castT < 0 && ground > 0.3 && !document.querySelector(".loader")) { castT = 0; castAt = t; }
+    if (castT < 0 && fxReady && ground > 0.3 && !document.querySelector(".loader")) { castT = 0; castAt = reduced ? t - 7.3 / 0.6 : t; }
     else if (castT >= 0 && ground < 0.12) { castT = -1; castTo(0); }
     // timed by the real clock, not the frame step, so slow frames while the page warms up can't drag it out (whole cast about 7 s)
     if (castT >= 0 && castT < 7.3) { castT = Math.min(7.3, (t - castAt) * 0.6); castTo(castT); }
     // the rip: the whole circle runs a little hot while it is cast, then cools to a fine line
     const rip = castT < 0 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
     // motes: a burst while the circle is cast, then a gentle, steady drift
-    if (castT >= 0) mAcc += (castT < 4.3 ? 16 : 5) * dt;
+    if (castT >= 0 && !reduced) mAcc += (castT < 4.3 ? 16 : 5) * dt;
     if (tinted !== dark) { tinted = dark; tailTint(dark); }
     // fizz: each live tip spits short-lived sparks in all directions
     heads.forEach((c, h) => { if (!hLife[h]) return; c.fz = (c.fz || 0) + 55 * dt;
@@ -583,7 +628,7 @@ export function buildVehicles(onlyF1 = false) {
     trailMat.uniforms.uK.value = glow;
     const w = 0.6 + 0.9 * go;
     trails.forEach(tr => { const k = tr.userData.k; const g = tr.userData.ground ? ground : 1; tr.visible = trailLen > 0.03 && g > 0.05; tr.scale.set(Math.max(trailLen, 0.001) * (tr.userData.ground ? 0.55 * g : 1) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
-    magic.visible = ground > 0.01;
+    magic.visible = ground > 0.01 && fxReady;
     starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.2 * rip)); chainMat.linewidth = (1.1 + 0.6 * rip) * DPR;
     // the star burns cyan from its first stroke, then cools to gold with the rest
     const burn = castT < 1.7 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 3);
@@ -622,7 +667,8 @@ export function buildVehicles(onlyF1 = false) {
     powerUnit: ["powerUnit", [-0.72, 0.42, 0.1]], floor: ["floor", [-0.3, 0.06, 0.56]], rearWing: ["rearWing", [-1.68, 0.8, 0.3]], tyres: ["wheelRL", [-1.18, 0.42, 0.74]],
   };
 
-  const f1Model = { group: f1, parts: C, apart: f1Apart, labels: f1Labels, streaks: trailMat, fx: FX, magic, tick: f1Tick };
+  mergeSiblings(f1, FX);
+  const f1Model = { group: f1, parts: C, apart: f1Apart, labels: f1Labels, streaks: trailMat, fx: FX, magic, tick: f1Tick, holdFx: on => { fxReady = !on; } };
   if (onlyF1) return { models: [f1Model] };
 
   const jet = new THREE.Group(); jet.name = "jet";

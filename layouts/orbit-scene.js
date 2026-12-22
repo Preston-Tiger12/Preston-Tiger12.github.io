@@ -202,7 +202,7 @@ function create() {
       inner.material.uniforms.uA.value = fx; inner.material.uniforms.uT.value = t;
       inner.scale.x = 1 + 0.06 * Math.sin(t * 19) * Math.sin(t * 5.3);
     }
-    const want = GROUNDED[bi] ? (1 - smooth(clamp(mid * 1.6, 0, 1))) * (1 - e) : 0;
+    const want = GROUNDED[bi] && floorOK ? (1 - smooth(clamp(mid * 1.6, 0, 1))) * (1 - e) : 0;
     floorA += (want - floorA) * (1 - Math.pow(0.004, dt));
     floor.position.y = groundY[bi] - 0.003;
     model.updateMatrixWorld(true);
@@ -222,13 +222,22 @@ function create() {
   };
   // compile the first model's shaders before its first frame, then the others one by one in the background, so
   // neither the first draw nor a later model swap stalls on compiling (in parallel where the browser supports it)
-  let compiled = false;
+  let compiled = false, floorOK = false, gone = false;   // gone: this scene was disposed, so its background compiles stop
   // the floor's reflection renders the model into a texture, which needs its own shader variants: compile those too
   const intoFloor = obj => floor.userData.precompile(renderer, obj, camera, scene);
-  const ready = Promise.all([renderer.compileAsync(MODELS[0].group, camera, scene), renderer.compileAsync(floor, camera, scene), intoFloor(MODELS[0].group)])
+  // the F1's magic circle isn't needed until the loading screen has gone, so its shaders compile just after, not before
+  const F1 = MODELS[0], spell = F1.magic;
+  if (spell) { F1.holdFx(true); spell.visible = false; }
+  // the reflection's own shader variants wait until just after too: the floor fades in once they're ready, so it never stalls a frame
+  const ready = Promise.all([renderer.compileAsync(F1.group, camera, scene), renderer.compileAsync(floor, camera, scene)])
     .catch(() => {}).then(() => { compiled = true; last = performance.now(); });
-  ready.then(() => MODELS.slice(1).reduce((p, M, i) => p.then(() => new Promise(r => setTimeout(r, 300)))
-    .then(() => inst && Promise.all([renderer.compileAsync(M.group, camera, scene), GROUNDED[i + 1] ? intoFloor(M.group) : null])).catch(() => {}), Promise.resolve()));
+  const spellReady = ready.then(() => { if (gone) return; const reflect = intoFloor(F1.group).then(() => { floorOK = true; });
+    if (!spell) return reflect;
+    spell.visible = true;                               // shown only for the compile's scene walk, which happens at the call
+    const p = Promise.all([reflect, renderer.compileAsync(spell, camera, scene), intoFloor(spell)]); spell.visible = false; return p; })
+    .catch(() => { floorOK = true; }).then(() => spell && F1.holdFx(false));
+  spellReady.then(() => MODELS.slice(1).reduce((p, M, i) => p.then(() => new Promise(r => setTimeout(r, 300)))
+    .then(() => !gone && Promise.all([renderer.compileAsync(M.group, camera, scene), GROUNDED[i + 1] ? intoFloor(M.group) : null])).catch(() => {}), Promise.resolve()));
   raf = requestAnimationFrame(frame);
   const onVis = () => { visible = !document.hidden; last = performance.now(); };
   document.addEventListener("visibilitychange", onVis);
@@ -245,7 +254,7 @@ function create() {
     get host() { return host; },
     ready,
     dispose() {
-      cancelAnimationFrame(raf); themeObs.disconnect(); hooks.clear();
+      gone = true; cancelAnimationFrame(raf); themeObs.disconnect(); hooks.clear();
       removeEventListener("pointermove", onPointer); removeEventListener("resize", resize); document.removeEventListener("visibilitychange", onVis);
       const free = m => { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); };
       scene.traverse(o => { o.geometry?.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(free); });

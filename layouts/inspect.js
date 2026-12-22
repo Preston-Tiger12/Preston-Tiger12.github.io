@@ -7,6 +7,8 @@ import { FACTS } from "./mcl38.js";
 import { makeFloor } from "./floor.js";
 import { skyMarkup } from "./space.js";
 
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
 
@@ -265,8 +267,9 @@ export function openInspector(parts, focusId, hooks = {}) {
     controls.update();
     // idle vibration: the car sits on its stand with the engine running
     const t = now / 1000;
-    car.group.position.set(0.0025 * Math.sin(t * 61), -0.4 + 0.003 * Math.sin(t * 47 + 1.3), 0.002 * Math.sin(t * 53 + 0.7));
-    car.group.rotation.x = 0.0015 * Math.sin(t * 39);
+    const shake = reduced ? 0 : 1;
+    car.group.position.set(shake * 0.0025 * Math.sin(t * 61), -0.4 + shake * 0.003 * Math.sin(t * 47 + 1.3), shake * 0.002 * Math.sin(t * 53 + 0.7));
+    car.group.rotation.x = shake * 0.0015 * Math.sin(t * 39);
     flow.group.position.copy(car.group.position);
     car.tick?.(dt, 0, now, dark, 1 - e);   // the circle follows the assembly: gone when exploded, recast when put back
     if (compiled) renderer.render(scene, camera);
