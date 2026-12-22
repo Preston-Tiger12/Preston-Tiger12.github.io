@@ -593,7 +593,7 @@ export function buildVehicles(onlyF1 = false) {
     powerUnit: ["powerUnit", [-0.72, 0.42, 0.1]], floor: ["floor", [-0.3, 0.06, 0.56]], rearWing: ["rearWing", [-1.68, 0.8, 0.3]], tyres: ["wheelRL", [-1.18, 0.42, 0.74]],
   };
 
-  const f1Model = { group: f1, parts: C, apart: f1Apart, labels: f1Labels, streaks: trailMat, fx: FX, tick: f1Tick };
+  const f1Model = { group: f1, parts: C, apart: f1Apart, labels: f1Labels, streaks: trailMat, fx: FX, magic, tick: f1Tick };
   if (onlyF1) return { models: [f1Model] };
 
   const jet = new THREE.Group(); jet.name = "jet";

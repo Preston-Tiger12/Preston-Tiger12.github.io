@@ -171,7 +171,8 @@ export function openInspector(parts, focusId, hooks = {}) {
 
   // the car has its own materials so parts can fade independently
   const car = buildF1();
-  car.fx?.forEach(o => { o.visible = false; });
+  car.fx?.forEach(o => { if (o !== car.magic) o.visible = false; });   // the magic circle stays: it casts itself under the car, and goes when it's exploded
+  const spell = new Set(); car.magic?.traverse(o => spell.add(o));
   car.group.position.y = -0.4; car.group.updateMatrixWorld(true);
   const flow = buildFlow(car, dark); scene.add(flow.group);
   let flowOn = true;
@@ -183,9 +184,20 @@ export function openInspector(parts, focusId, hooks = {}) {
   let ex = 0, exTarget = 0;
   const explodeBtn = el.querySelector(".insp-explode");
   explodeBtn.onclick = () => { exTarget = exTarget ? 0 : 1; explodeBtn.setAttribute("aria-pressed", exTarget === 1); explodeBtn.textContent = exTarget ? "Assemble" : "Explode view"; };
-  car.group.traverse(o => { if (o.isMesh || o.isLineSegments) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+  car.group.traverse(o => { if ((o.isMesh || o.isLineSegments) && !spell.has(o)) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
   scene.add(car.group);
-  if (!dark) { const grid = new THREE.GridHelper(8, 32, 0xb8bbc2, 0xd8dade); grid.position.y = -1.05; scene.add(grid); }
+  // blueprint grid on the floor: fine lines every 0.25, heavier every 1, fading out towards the edge
+  const gridPts = [], gridK = [];
+  for (let i = -24; i <= 24; i++) { const v = i * 0.25, k = i % 4 ? 0.45 : 1; gridPts.push(v, 0, -6, v, 0, 6, -6, 0, v, 6, 0, v); gridK.push(k, k, k, k); }
+  const gridGeo = new THREE.BufferGeometry(); gridGeo.setAttribute("position", new THREE.Float32BufferAttribute(gridPts, 3)); gridGeo.setAttribute("aK", new THREE.Float32BufferAttribute(gridK, 1));
+  const grid = new THREE.LineSegments(gridGeo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    ...(dark ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : {}),
+    uniforms: { uColor: { value: new THREE.Color(dark ? 0x4f74ff : 0x1a3fd6) }, uA: { value: dark ? 0.32 : 0.22 } },
+    vertexShader: "attribute float aK; varying float vK; varying vec2 vP; void main(){ vK = aK; vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform vec3 uColor; uniform float uA; varying float vK; varying vec2 vP; void main(){ float f = 1.0 - smoothstep(1.6, 5.2, length(vP)); gl_FragColor = vec4(uColor, uA * vK * f * f); }",
+  }));
+  grid.position.y = -0.4; grid.renderOrder = 1; scene.add(grid);
   const floor = makeFloor({ radius: 3.6, reflect: innerWidth >= 760 });
   floor.position.y = -0.403; scene.add(floor);
 
@@ -203,6 +215,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   const card = el.querySelector(".insp-card");
   let selected = null, fly = null;
   const setFade = id => car.group.children.forEach(g => {
+    if (g === car.magic) return;
     const on = !id || GROUPS[id]?.includes(g.name);
     g.traverse(o => { if (o.isLineSegments) { o.material.transparent = true; o.material.opacity = on ? (o.userData.op ??= o.material.opacity) : 0.04; return; } if (!o.isMesh) return; if (o.userData.decal) { o.material.opacity = on ? 1 : 0.12; return; } (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.transparent !== !on) m.needsUpdate = true; m.transparent = !on; m.opacity = on ? 1 : 0.12; m.depthWrite = on; }); });
   });
@@ -213,7 +226,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     const info = list.find(p => p[0] === selected);
     card.innerHTML = info ? `<h3>${esc(info[1])}</h3><p>${esc(info[2])}</p>${(FACTS[selected] || []).slice(0, 3).map(f => `<p class="insp-fact">${esc(f)}</p>`).join("")}` : "";
     const b = new THREE.Box3();
-    if (selected) GROUPS[selected].forEach(n => b.expandByObject(car.parts[n])); else b.setFromObject(car.group);
+    if (selected) GROUPS[selected].forEach(n => b.expandByObject(car.parts[n])); else Object.values(car.parts).forEach(p => b.expandByObject(p));
     const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * 0.5;
     const dir = camera.position.clone().sub(controls.target).normalize();
     fly = { t0: performance.now(), fromT: controls.target.clone(), toT: c, fromP: camera.position.clone(), toP: c.clone().add(dir.multiplyScalar(Math.max(1.5, r * 2.8) * (camera.aspect < 1 ? 1.9 : 1))) };
@@ -228,7 +241,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObject(car.group, true).find(h => h.object.material?.opacity !== 0.12);
+    const hit = ray.intersectObjects(car.group.children.filter(g => g !== car.magic), true).find(h => h.object.material?.opacity !== 0.12);
     const id = hit && idOfGroup(groupOf(hit.object));
     select(id && id !== selected ? id : null);
   });
@@ -254,7 +267,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     car.group.position.set(0.0025 * Math.sin(t * 61), -0.4 + 0.003 * Math.sin(t * 47 + 1.3), 0.002 * Math.sin(t * 53 + 0.7));
     car.group.rotation.x = 0.0015 * Math.sin(t * 39);
     flow.group.position.copy(car.group.position);
-    car.tick?.(1 / 60, 0, now, dark);
+    car.tick?.(dt, 0, now, dark, 1 - e);   // the circle follows the assembly: gone when exploded, recast when put back
     if (compiled) renderer.render(scene, camera);
   };
   raf = requestAnimationFrame(loop);
@@ -270,7 +283,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     // free the GPU only once the overlay has faded: a canvas whose context is dropped paints white
     setTimeout(() => {
       controls.dispose(); envRT.dispose(); pmrem.dispose();
-      flow.group.children.forEach(m => m.geometry.dispose()); flow.mat.dispose(); floor.geometry.dispose(); floor.dispose?.();
+      flow.group.children.forEach(m => m.geometry.dispose()); gridGeo.dispose(); grid.material.dispose(); flow.mat.dispose(); floor.geometry.dispose(); floor.dispose?.();
       car.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
       el.remove(); renderer.dispose(); renderer.forceContextLoss?.();
     }, 380);
