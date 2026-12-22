@@ -202,8 +202,14 @@ export function buildVehicles() {
     return out;
   };
   C.floor = grp("floor", f1);
-  C.floor.add(put(new THREE.Mesh(slab([[0.95, -0.28], [0.95, 0.28], [0.55, 0.6], [-1.38, 0.62], [-1.6, 0.42], [-1.6, -0.42], [-1.38, -0.62], [0.55, -0.6]], 0.02), carbon), 0, 0.05, 0));
-  for (const s of [1, -1]) C.floor.add(put(new THREE.Mesh(fin([[0.5, 0.05], [-1.3, 0.05], [-1.3, 0.1], [0.4, 0.08]], 0.01), carbon), 0, 0, s * 0.61));
+  // floor, shaped around this car: narrow between the front wheels, widening behind them to run full width under
+  // the sidepods, cut in ahead of the rear tyres, then on between them to the diffuser
+  const half = [[0.95, 0.15], [0.8, 0.19], [0.7, 0.3], [0.6, 0.46], [0.5, 0.53], [0.4, 0.56], [-0.68, 0.56], [-0.74, 0.54], [-0.8, 0.47], [-0.86, 0.43], [-1.42, 0.43], [-1.52, 0.41], [-1.6, 0.36]];
+  C.floor.add(put(new THREE.Mesh(slab([...half, ...half.slice().reverse().map(([x, z]) => [x, -z])], 0.02), carbon), 0, 0.05, 0));
+  for (const s of [1, -1]) {
+    C.floor.add(put(new THREE.Mesh(fin([[0.42, 0.05], [-0.68, 0.05], [-0.68, 0.09], [0.36, 0.075]], 0.01), carbon), 0, 0, s * 0.555));   // edge lip
+    C.floor.add(rod([-0.7, 0.07, s * 0.545], [-0.84, 0.07, s * 0.425], 0.006, carbon));                                                  // cut-in edge
+  }
   C.nose = grp("nose", f1);
   C.nose.add(new THREE.Mesh(loft([
     { x: 1.74, y: 0.15, w: 0.045, h: 0.035 }, { x: 1.45, y: 0.18, w: 0.08, h: 0.07 }, { x: 1.1, y: 0.22, w: 0.12, h: 0.12 },
@@ -221,10 +227,9 @@ export function buildVehicles() {
   for (const s of [1, -1]) { C.chassis.add(rod([0.42, 0.42, s * 0.2], [0.45, 0.45, s * 0.33], 0.008, goldPaint)); C.chassis.add(put(new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.04, 0.1, 2, 0.01), goldPaint), 0.45, 0.46, s * 0.36)); }
   C.engineCover = grp("engineCover", f1);
   C.engineCover.add(new THREE.Mesh(loft([
-    { x: 0.13, y: 0.52, w: 0.07, h: 0.06, p: 3 }, { x: -0.1, y: 0.51, w: 0.09, h: 0.09 }, { x: -0.45, y: 0.46, w: 0.08, h: 0.08 },
+    { x: -0.2, y: 0.5, w: 0.06, h: 0.06, p: 3 }, { x: -0.45, y: 0.46, w: 0.08, h: 0.08 },
     { x: -0.9, y: 0.4, w: 0.05, h: 0.05 }, { x: -1.35, y: 0.33, w: 0.02, h: 0.03 },
   ], { color: f1Colour, n: 120 }), livery));
-  addm(C.engineCover, put(new THREE.Mesh(new THREE.CircleGeometry(0.055, 24), dark), 0.131, 0.52, 0)).rotation.y = Math.PI / 2;
   C.engineCover.add(new THREE.Mesh(fin([[-0.3, 0.58], [-1.4, 0.36], [-1.4, 0.52], [-0.38, 0.64]], 0.01), paint));
   C.engineCover.add(new THREE.Mesh(fin([[-0.38, 0.64], [-1.4, 0.52], [-1.4, 0.535], [-0.38, 0.655]], 0.012), goldPaint));
   C.engineCover.add(put(new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.03, 0.05, 2, 0.01), anthracite), -0.02, 0.6, 0));   // T-cam
@@ -317,7 +322,7 @@ export function buildVehicles() {
   C.powerUnit = grp("powerUnit", f1);
   graft(C.powerUnit, pick(/^pu\.(?!intake)/), body, { steel: "titanium" });   // the intake is left out: the old cover has its own airbox
   // engine cover: the figure's peaked cover (top, shoulders and side walls, with the channel between the walls and
-  // the sidepods) is laid over the engine; the old cover's airbox carries on ahead of it and its tail and fin behind
+  // the sidepods) is laid over the engine; the old cover's tail and fin behind
   const CH = 1.15, cz = z => GY + 30 * G + (z - 30) * G * CH;   // raised 15% above the wall foot (30 cm), which stays put
   M.coverLivery = new LiveryMaterial(); M.coverLivery.stripe = [cz(37), cz(39)]; EDGE.coverLivery = EDGE.livery;
   // stretched lengthways so it starts right behind the cockpit and runs back to the rear suspension
@@ -381,9 +386,9 @@ export function buildVehicles() {
     decal(C.engineCover, meshOf(C.engineCover, o => o.material === M.coverLivery), BRAVE, [-0.56, 0.56, s * 0.135], [-0.54 * s, face, 0], [0.4, 0.065, 0.2]);
     const rwEnd = meshOf(C.rearWing, o => Math.abs(o.position.z - s * 0.46) < 1e-3), fwEnd = meshOf(C.frontWing, o => Math.abs(o.position.z - s * 0.705) < 1e-3);
     decal(C.rearWing, rwEnd, LOGO, [-1.7, 0.6, outerZ(rwEnd, s)], [0, face, 0], [0.38, 0.19, 0.008]);
-    decal(C.frontWing, fwEnd, STAR, [1.8, 0.13, outerZ(fwEnd, s)], [0, face, 0], [0.11, 0.11, 0.008]);
+    decal(C.frontWing, fwEnd, STAR, [1.79, 0.14, outerZ(fwEnd, s)], [0, face, 0], [0.15, 0.15, 0.008]);
   }
-  decal(C.nose, meshOf(C.nose, o => o.material === polished), STAR, [1.28, 0.26, 0], [-Math.PI / 2, 0, 0], [0.11, 0.11, 0.2]);
+  decal(C.nose, meshOf(C.nose, o => o.material === polished), STAR, [1.12, 0.33, 0], [-Math.PI / 2, 0, 0], [0.16, 0.16, 0.3]);
   f1.position.y = -0.4;
   // tyre smoke: a small pool of soft particles shed from the rear tyres while the car is moving
   const SMOKE = 70, smPos = new Float32Array(SMOKE * 3), smLife = new Float32Array(SMOKE), smSeed = new Float32Array(SMOKE);
@@ -424,7 +429,7 @@ export function buildVehicles() {
   };
   const f1Labels = {
     frontWing: ["frontWing", [1.85, 0.1, 0.5]], halo: ["halo", [0.1, 0.6, 0.2]], sidepods: ["sidepodL", [-0.1, 0.36, 0.4]],
-    powerUnit: ["powerUnit", [-0.72, 0.42, 0.1]], floor: ["floor", [-0.5, 0.06, 0.6]], rearWing: ["rearWing", [-1.68, 0.8, 0.3]], tyres: ["wheelRL", [-1.18, 0.42, 0.74]],
+    powerUnit: ["powerUnit", [-0.72, 0.42, 0.1]], floor: ["floor", [-0.3, 0.06, 0.56]], rearWing: ["rearWing", [-1.68, 0.8, 0.3]], tyres: ["wheelRL", [-1.18, 0.42, 0.74]],
   };
 
   // ======================= private jet (black, Phenom-style) =======================
