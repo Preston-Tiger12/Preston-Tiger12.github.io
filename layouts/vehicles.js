@@ -317,10 +317,11 @@ export function buildVehicles() {
   graft(C.powerUnit, pick(/^pu\.(?!intake)/), body, { steel: "titanium" });   // the intake is left out: the old cover has its own airbox
   // engine cover: the figure's peaked cover (top, shoulders and side walls, with the channel between the walls and
   // the sidepods) is laid over the engine; the old cover's airbox carries on ahead of it and its tail and fin behind
-  M.coverLivery = new LiveryMaterial(); M.coverLivery.stripe = [37 * G + GY, 39 * G + GY]; EDGE.coverLivery = EDGE.livery;
+  const CH = 1.15, cz = z => GY + 30 * G + (z - 30) * G * CH;   // raised 15% above the wall foot (30 cm), which stays put
+  M.coverLivery = new LiveryMaterial(); M.coverLivery.stripe = [cz(37), cz(39)]; EDGE.coverLivery = EDGE.livery;
   // stretched lengthways so it starts right behind the cockpit and runs back to the rear suspension
   const CX = 0.97 / 113;
-  graft(C.engineCover, pick(/^sidepods\.cover/), (x, y, z) => [x * CX + 0.1846, z * G + GY, -y * G], { livery: "coverLivery" });
+  graft(C.engineCover, pick(/^sidepods\.cover/), (x, y, z) => [x * CX + 0.1846, cz(z), -y * G], { livery: "coverLivery" });
   // gearbox, rear crash structure and rain light close the gap between the engine and the rear wing
   C.rearWing.remove(C.rearWing.children.find(o => o.material?.isMeshBasicMaterial));   // the old floating rain light
   graft(C.chassis, pick(/^chassis\.(gearbox|crash|rain-light)$/), body);
