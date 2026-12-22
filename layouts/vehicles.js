@@ -246,6 +246,9 @@ export function buildVehicles(onlyF1 = false) {
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.007, 6, 48), goldPaint); band.position.z = Math.sign(z) * (w / 2 - 0.002); g.add(band);
     const lip = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.008, 6, 48), rim); lip.position.z = Math.sign(z) * (w / 2 - 0.004); g.add(lip);
     const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, w + 0.02, 12), rim); nut.rotation.x = Math.PI / 2; g.add(nut);
+    const spokeGeo = new THREE.BoxGeometry(0.13, 0.016, 0.006);   // five gold spokes on the outer face, so a turning wheel reads as turning
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, sp = new THREE.Mesh(spokeGeo, rim);
+      sp.position.set(Math.cos(a) * 0.098, Math.sin(a) * 0.098, Math.sign(z) * (w / 2 - 0.001)); sp.rotation.z = a; g.add(sp); }
     return g;
   };
   C.wheelFL = grp("wheelFL", f1); C.wheelFL.add(wheel(1.05, 0.6, 0.22));
@@ -380,6 +383,12 @@ export function buildVehicles(onlyF1 = false) {
       const m = new THREE.Mesh(g, trailMat); m.renderOrder = 4; t.add(m);
     }
   }
+  // speed streaks on the ground, three per tyre, running back from each contact patch
+  for (const x of [1.05, -1.18]) for (const s of [1, -1]) for (const dz of [-0.07, 0, 0.07]) {
+    const t = new THREE.Group(); t.position.set(x - 0.02, 0.004, s * 0.6 + dz); t.userData.k = trails.length; t.userData.ground = true;
+    const g = new THREE.PlaneGeometry(1, 0.01); g.translate(-0.5, 0, 0); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, trailMat); m.renderOrder = 4; t.add(m); f1.add(t); trails.push(t); FX.push(t);
+  }
 
   const puffTex = canvasTex(128, 128, (g, W) => {
     g.clearRect(0, 0, W, W);
@@ -481,7 +490,7 @@ export function buildVehicles(onlyF1 = false) {
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
   const f1Tick = (dt, motion, now, dark) => {
     const go = Math.min(1, motion / 1.5), t = now / 1000;
-    wheelSpinners.forEach(w => { w.rotation.z -= motion * 26 * dt; });
+    wheelSpinners.forEach(w => { w.rotation.z -= (2.2 + motion * 26) * dt; });   // a steady roll at rest, faster with scroll speed
 
     if (castT < 0 && !document.querySelector(".loader")) castT = 0;   // start casting once the loading screen has gone
     if (castT >= 0 && castT < 3) { castT += dt; castTo(castT); }
@@ -511,7 +520,7 @@ export function buildVehicles(onlyF1 = false) {
     glow += (go - glow) * (1 - Math.pow(0.05, dt));
     trailMat.uniforms.uK.value = glow;
     const w = 0.6 + 0.9 * go;
-    trails.forEach(tr => { const k = tr.userData.k; tr.visible = trailLen > 0.03; tr.scale.set(Math.max(trailLen, 0.001) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
+    trails.forEach(tr => { const k = tr.userData.k; tr.visible = trailLen > 0.03; tr.scale.set(Math.max(trailLen, 0.001) * (tr.userData.ground ? 0.55 : 1) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
     starMat.uniforms.uA.value = spell * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = spell * (dark ? 0.35 : 0.45);
     const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;
     if (starMat.blending !== mb) { starMat.blending = chainMat.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = true; }
