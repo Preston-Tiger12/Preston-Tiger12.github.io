@@ -25,12 +25,12 @@ export function makeFloor({ radius = 2.9, reflect = true } = {}) {
         float star = step(0.9, h(id)) * smoothstep(0.07, 0.0, length(f)) * (0.55 + 0.45 * sin(uT * 1.7 + h(id) * 40.0));
         float sheen = smoothstep(0.35, 0.0, abs((vP.x + vP.y) / R - 0.55)) * 0.5;   // a soft diagonal highlight across the pane
         float k = refl.a * (0.45 + 0.55 * depth);
-        vec3 tint = mix(vec3(0.95, 0.96, 0.98), vec3(0.05, 0.07, 0.16), uDark);
-        vec3 glow = vec3(0.32, 0.16, 0.58) * depth * 0.4 * uDark;
+        vec3 tint = mix(vec3(0.95, 0.96, 0.98), vec3(0.03, 0.04, 0.09), uDark);
+        vec3 glow = vec3(0.32, 0.16, 0.58) * depth * 0.2 * uDark;
         vec3 edge = mix(vec3(0.55, 0.62, 0.85), vec3(0.65, 0.75, 1.0), uDark);
-        vec3 col = mix(mix(tint, refl.rgb, 0.4 * k), tint * inside + refl.rgb * 0.6 * k, uDark) + glow * inside
-          + vec3(0.85, 0.88, 1.0) * star * uDark * 0.8 + edge * sheen * 0.12 * inside;
-        float a = inside * mix(0.55, 1.0, uDark) * (0.55 + 0.45 * depth);
+        vec3 col = mix(mix(tint, refl.rgb, 0.4 * k), tint * inside + refl.rgb * 0.4 * k, uDark) + glow * inside
+          + vec3(0.85, 0.88, 1.0) * star * uDark * 0.55 + edge * sheen * 0.06 * inside;
+        float a = inside * mix(0.45, 0.75, uDark) * (0.55 + 0.45 * depth);
         gl_FragColor = vec4(col, uA * min(a, 1.0));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
