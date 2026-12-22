@@ -473,10 +473,10 @@ export function buildVehicles(onlyF1 = false) {
   mGeo.setAttribute("position", new THREE.BufferAttribute(mPos, 3)); mGeo.setAttribute("aLife", new THREE.BufferAttribute(mLife, 1)); mGeo.setAttribute("aSeed", new THREE.BufferAttribute(mSeed, 1));
   const moteMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, ...keepAlpha,
-    uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uScale: { value: 300 }, uT: { value: 0 } },
-    vertexShader: `attribute float aLife; attribute float aSeed; uniform float uScale, uT; varying float vA;
+    uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uScale: { value: 300 }, uT: { value: 0 }, uA: { value: 1 } },
+    vertexShader: `attribute float aLife; attribute float aSeed; uniform float uScale, uT, uA; varying float vA;
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-        vA = aLife * (1.0 - aLife) * 4.0 * (0.6 + 0.4 * sin(uT * 3.0 + aSeed * 30.0));
+        vA = uA * aLife * (1.0 - aLife) * 4.0 * (0.6 + 0.4 * sin(uT * 3.0 + aSeed * 30.0));
         gl_PointSize = uScale * (0.14 + 0.12 * aSeed) * (0.7 + 0.5 * (1.0 - aLife)) / -mv.z; }`,
     fragmentShader: `uniform vec3 uColor; varying float vA;
       void main(){ vec2 c = (gl_PointCoord - 0.5) * 2.0;
@@ -488,7 +488,7 @@ export function buildVehicles(onlyF1 = false) {
   let spell = 1;
   let smNext = 0, smAcc = 0, trailLen = 0, glow = 0;
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
-  const f1Tick = (dt, motion, now, dark) => {
+  const f1Tick = (dt, motion, now, dark, ground = 1) => {   // ground: 1 when the car sits upright on the floor, 0 once it's taken apart or tipped
     const go = Math.min(1, motion / 1.5), t = now / 1000;
     wheelSpinners.forEach(w => { w.rotation.z -= (2.2 + motion * 26) * dt; });   // a steady roll at rest, faster with scroll speed
 
@@ -509,7 +509,7 @@ export function buildVehicles(onlyF1 = false) {
       mPos[i * 3] += 0.02 * Math.sin(t * 1.3 + mSeed[i] * 20) * dt;
     }
     mGeo.attributes.position.needsUpdate = true; mGeo.attributes.aLife.needsUpdate = true;
-    moteMat.uniforms.uT.value = t; moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
+    moteMat.uniforms.uT.value = t; moteMat.uniforms.uA.value = ground; moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
     if (moteMat.blending !== (dark ? THREE.CustomBlending : THREE.NormalBlending)) { moteMat.blending = dark ? THREE.CustomBlending : THREE.NormalBlending; moteMat.needsUpdate = true; }
     // the circle dims a little while the page scrolls
     spell += (1 - 0.4 * go - spell) * (1 - Math.pow(0.03, dt));
@@ -520,8 +520,9 @@ export function buildVehicles(onlyF1 = false) {
     glow += (go - glow) * (1 - Math.pow(0.05, dt));
     trailMat.uniforms.uK.value = glow;
     const w = 0.6 + 0.9 * go;
-    trails.forEach(tr => { const k = tr.userData.k; tr.visible = trailLen > 0.03; tr.scale.set(Math.max(trailLen, 0.001) * (tr.userData.ground ? 0.55 : 1) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
-    starMat.uniforms.uA.value = spell * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = spell * (dark ? 0.35 : 0.45);
+    trails.forEach(tr => { const k = tr.userData.k; const g = tr.userData.ground ? ground : 1; tr.visible = trailLen > 0.03 && g > 0.05; tr.scale.set(Math.max(trailLen, 0.001) * (tr.userData.ground ? 0.55 * g : 1) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
+    magic.visible = ground > 0.01;
+    starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = spell * ground * (dark ? 0.35 : 0.45);
     const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;
     if (starMat.blending !== mb) { starMat.blending = chainMat.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = true; }
     starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6);

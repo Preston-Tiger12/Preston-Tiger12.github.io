@@ -97,7 +97,7 @@ function create() {
     M.group.traverse(o => { if (o.isMesh && !o.userData.decal && o.geometry.attributes.position.count > 8) b.expandByObject(o); }); return b.isEmpty() ? 0 : b.min.y; });
   const floor = makeFloor({ reflect: !weak || location.search.includes("debug") });
   roll.add(floor);
-  let floorA = 0;
+  let floorA = 0, groundA = 0;   // groundA: last frame's floor visibility, which the F1's magic circle follows
   const up = new THREE.Vector3(), toCam = new THREE.Vector3();
   const LAST = MODELS.length - 1;
 
@@ -186,7 +186,7 @@ function create() {
     const sp = Math.hypot(cur.x - lastPose.x, cur.y - lastPose.y) / Math.max(dt, 1e-3) + Math.abs(scrollY - lastScroll) / innerHeight / Math.max(dt, 1e-3) * 0.6;
     lastPose.x = cur.x; lastPose.y = cur.y; lastScroll = scrollY;
     motion += (Math.min(sp, 4) - motion) * (1 - Math.pow(0.002, dt));
-    A.tick?.(dt, reduced ? 0 : motion, now, dark);
+    A.tick?.(dt, reduced ? 0 : motion, now, dark, groundA);
     if (A.streaks) { A.streaks.uniforms.uT.value = now / 1000; A.streaks.uniforms.uColor.value.set(dark ? 0xdfe6ff : 0x3a3f4b); A.streaks.uniforms.uA.value = dark ? 0.7 : 0.55; }
     if (A.plume) {
       const P = A.plume, inner = P.userData.inner, t = now / 1000, fx = clamp(cur.fx, 0, 1);
@@ -208,7 +208,7 @@ function create() {
     model.updateMatrixWorld(true);
     up.set(0, 1, 0).transformDirection(floor.parent.matrixWorld); toCam.setFromMatrixPosition(floor.matrixWorld).subVectors(camera.position, toCam).normalize();
     const fa = floorA * smooth(clamp((up.dot(toCam) - 0.03) / 0.2, 0, 1));    // gone when seen from below
-    floor.userData.set(fa, dark, now / 1000);
+    floor.userData.set(fa, dark, now / 1000); groundA = fa;
     mouseLight.position.set(pointer.sx * halfW, pointer.sy * halfH, 4);
     mouseLight.intensity = dark ? 26 : 10;
 
