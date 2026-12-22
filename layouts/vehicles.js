@@ -140,8 +140,9 @@ export function buildVehicles() {
   class LiveryMaterial extends THREE.MeshPhysicalMaterial {
     constructor(p) {
       super({ color: 0xffffff, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, ...p });
+      this.stripe = [STRIPE[0] * S, STRIPE[1] * S];          // pinstripe heights in site units, kept through clone()
       this.onBeforeCompile = sh => {
-    sh.uniforms.uLo = { value: STRIPE[0] * S }; sh.uniforms.uHi = { value: STRIPE[1] * S };
+    sh.uniforms.uLo = { value: this.stripe[0] }; sh.uniforms.uHi = { value: this.stripe[1] };
     sh.uniforms.uBlue = { value: cBlue }; sh.uniforms.uGold = { value: cGold }; sh.uniforms.uDark = { value: cDark };
     sh.vertexShader = "varying float vH; varying vec3 vN0;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vH = position.y; vN0 = normal;");
     sh.fragmentShader = "uniform float uLo, uHi; uniform vec3 uBlue, uGold, uDark; varying float vH; varying vec3 vN0;\n" + sh.fragmentShader.replace("#include <color_fragment>",
@@ -149,6 +150,7 @@ export function buildVehicles() {
         addGraze(sh);
   };
     }
+    copy(src) { super.copy(src); this.stripe = src.stripe; return this; }
   }
   const liveryMat = new LiveryMaterial();
   const M = { livery: liveryMat, paint: shaded(paint), carbon: shaded(carbon), dark: shaded(anthracite), rubber: ds(rubber), rim: metal(GOLD, 0.28), gold: shaded(goldPaint),
@@ -313,6 +315,12 @@ export function buildVehicles() {
   // intake and HV cable) sits where the old block did, still showing through the open engine cover
   C.powerUnit = grp("powerUnit", f1);
   graft(C.powerUnit, pick(/^pu\.(?!intake)/), body, { steel: "titanium" });   // the intake is left out: the old cover has its own airbox
+  // engine cover: the figure's peaked cover (top, shoulders and side walls, with the channel between the walls and
+  // the sidepods) is laid over the engine; the old cover's airbox carries on ahead of it and its tail and fin behind
+  M.coverLivery = new LiveryMaterial(); M.coverLivery.stripe = [37 * G + GY, 39 * G + GY]; EDGE.coverLivery = EDGE.livery;
+  // stretched lengthways so it starts right behind the cockpit and runs back to the rear suspension
+  const CX = 0.97 / 113;
+  graft(C.engineCover, pick(/^sidepods\.cover/), (x, y, z) => [x * CX + 0.1846, z * G + GY, -y * G], { livery: "coverLivery" });
   // gearbox, rear crash structure and rain light close the gap between the engine and the rear wing
   C.rearWing.remove(C.rearWing.children.find(o => o.material?.isMeshBasicMaterial));   // the old floating rain light
   graft(C.chassis, pick(/^chassis\.(gearbox|crash|rain-light)$/), body);
