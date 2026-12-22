@@ -205,14 +205,14 @@ export function buildVehicles() {
     if (groupOf(part) === "skip") continue;
     const pieces = [];
     for (const m of part.meshes) {
-      if (m.k === "prism") pieces.push(prismGeo(m));
+      if (m.k === "prism") pieces.push({ ...prismGeo(m), hard: true });
       else { const [r] = meshParts([{ ...part, meshes: [m] }], { around: 32, tyreAround: 56, BR: 10, BC: 18 });
-        pieces.push({ pos: r.pos, nor: m.k === "poly" ? creased(r.pos, r.nor) : r.nor }); }
+        pieces.push({ pos: r.pos, nor: m.k === "poly" ? creased(r.pos, r.nor) : r.nor, hard: m.k === "poly" }); }
     }
     const g0 = groupOf(part), mk = part.mat;
-    for (const { pos: P, nor: N } of pieces) for (let i = 0; i < P.length; i += 9) {
+    for (const { pos: P, nor: N, hard } of pieces) for (let i = 0; i < P.length; i += 9) {
       const g = g0 || ((P[i + 1] + P[i + 4] + P[i + 7]) / 3 < 0 ? "sidepodL" : "sidepodR");
-      const k = (buckets[g] ||= {})[mk] ||= { pos: [], nor: [] };
+      const k = (buckets[g] ||= {})[hard ? mk : mk + "|smooth"] ||= { pos: [], nor: [] };
       for (let v = 0; v < 3; v++) { const j = i + v * 3; k.pos.push(...toSite(P[j], P[j + 1], P[j + 2])); k.nor.push(N[j], N[j + 2], -N[j + 1]); }
     }
   }
@@ -234,7 +234,7 @@ export function buildVehicles() {
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(k.nor), 3));
       
-      if (mk === "carbon") {                            // box-projected UVs so the old car's weave texture tiles across every face
+      if (mk.split("|")[0] === "carbon") {                            // box-projected UVs so the old car's weave texture tiles across every face
         const uv = new Float32Array(pos.length / 3 * 2), nr = k.nor;
         for (let v = 0, i = 0; i < k.pos.length; i += 3, v += 2) {
           const ax = Math.abs(nr[i]), ay = Math.abs(nr[i + 1]), az = Math.abs(nr[i + 2]);
@@ -243,7 +243,8 @@ export function buildVehicles() {
         }
         geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       }
-      const mesh = new THREE.Mesh(geo, M[mk]); holder.add(mesh);
+      // panel lines only on flat-faced shapes: on tubes, lathes and balls every facet would get one
+      const mesh = new THREE.Mesh(geo, M[mk.split("|")[0]]); holder.add(mesh);
       if (EDGE[mk]) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 15), EDGE[mk]));
     }
   }
