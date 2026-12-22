@@ -128,7 +128,7 @@ export function buildVehicles() {
   // stays crisp on big flat faces (vertex colours would smear it across the triangles)
   // shading pass shared by the painted and carbon parts: faces seen edge-on fall off towards black and faces
   // pointing at the camera keep their colour, so flat panels shade like curved ones as the car turns
-  const GRAZE = "\n float facing = abs(dot(normalize(normal), normalize(vViewPosition)));\n outgoingLight *= mix(0.22, 1.0, pow(facing, 0.8));\n#include <opaque_fragment>";
+  const GRAZE = "\n float facing = abs(dot(normalize(normal), normalize(vViewPosition)));\n outgoingLight *= mix(0.1, 1.0, pow(facing, 1.15));\n#include <opaque_fragment>";
   const addGraze = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", GRAZE); };
   class Shaded extends THREE.MeshPhysicalMaterial {
     constructor(p) { super(p); this.onBeforeCompile = addGraze; }
@@ -143,7 +143,7 @@ export function buildVehicles() {
     sh.uniforms.uBlue = { value: cBlue }; sh.uniforms.uGold = { value: cGold }; sh.uniforms.uDark = { value: cDark };
     sh.vertexShader = "varying float vH; varying vec3 vN0;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vH = position.y; vN0 = normal;");
     sh.fragmentShader = "uniform float uLo, uHi; uniform vec3 uBlue, uGold, uDark; varying float vH; varying vec3 vN0;\n" + sh.fragmentShader.replace("#include <color_fragment>",
-      "#include <color_fragment>\n float aa = fwidth(vH);\n vec3 lv = mix(uDark, uGold, smoothstep(uLo - aa, uLo + aa, vH));\n lv = mix(lv, uBlue, smoothstep(uHi - aa, uHi + aa, vH));\n float up = normalize(vN0).y;\n lv *= mix(0.36, 1.05, smoothstep(-0.2, 0.85, up));\n diffuseColor.rgb *= lv * mix(0.85, 1.12, smoothstep(uHi, uHi + 0.45, vH));");
+      "#include <color_fragment>\n float aa = fwidth(vH);\n vec3 lv = mix(uDark, uGold, smoothstep(uLo - aa, uLo + aa, vH));\n lv = mix(lv, uBlue, smoothstep(uHi - aa, uHi + aa, vH));\n float up = normalize(vN0).y;\n lv *= mix(0.36, 1.05, smoothstep(-0.2, 0.85, up));\n diffuseColor.rgb *= lv * mix(0.85, 1.12, smoothstep(uHi, uHi + 0.45, vH)) * mix(0.5, 1.0, smoothstep(0.02, 0.32, vH));");
         addGraze(sh);
   };
     }
