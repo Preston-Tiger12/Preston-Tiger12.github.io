@@ -39,7 +39,7 @@ function buildFlow(car, dark) {
         mark(p.copy(v[0]).multiplyScalar(1 - (i + j) / s).addScaledVector(v[1], i / s).addScaledVector(v[2], j / s));
     }
   });
-  const envelope = (a, up = 0.9, down = 0.3) => {
+  const envelope = (a, up = 0.6, down = 0.3) => {
     for (let i = 1; i <= NX; i++) a[i] = Math.max(a[i], a[i - 1] - up * dx);       // flow travels towards -x: rise ahead
     for (let i = NX - 1; i >= 0; i--) a[i] = Math.max(a[i], a[i + 1] - down * dx);  // and settle slowly in the wake
     for (let pass = 0; pass < 3; pass++) {                                            // smooth, but never below the surface
@@ -55,14 +55,23 @@ function buildFlow(car, dark) {
       tops.set(c, envelope(a)); }
     return tops.get(c);
   };
-  const side = envelope(W.slice(), 0.7, 0.25);
-  // n streamlines: about half over the top, most of the rest down the sides, a few in the free stream around it
+  const side = envelope(W.slice(), 0.5, 0.25);
+  // each line has its own free-stream height (or width) and only bends where the car is in its way: soft(d) is a
+  // smooth max(0, d), so a line well clear of the body stays straight, one just clear lifts a little, and one in
+  // the body's path is pushed out by at least the clearance, never through it
+  const soft = d => 0.08 * Math.log1p(Math.exp(d / 0.08));
+  const CLEAR = 0.05;
   const plan = n => {
     const lines = [], nTop = Math.max(2, Math.round(n * 0.5)), nSide = Math.max(1, Math.round(n * 0.2)), nFree = Math.max(0, n - nTop - 2 * nSide);
-    for (let k = 0; k < nTop; k++) { const z = -0.45 + 0.9 * (k + 0.5) / nTop, top = column(z), lift = k % 2 ? 0.15 : 0.05;
-      lines.push(i => [X0 + i * dx, Math.max(0.2, top[i] + lift), z]); }
-    for (const s of [1, -1]) for (let k = 0; k < nSide; k++) { const y = 0.06 + 0.44 * (k + 0.5) / nSide, out = k % 2 ? 0.18 : 0.06;
-      lines.push(i => [X0 + i * dx, y, s * Math.max(0.74, side[i] + out)]); }
+    const levels = [0.34, 0.62, 0.9, 0.48, 0.76];
+    for (let k = 0; k < nTop; k++) {             // over the body, kept between the wheels (inner faces at |z| 0.49)
+      const z = nTop === 1 ? 0 : -0.32 + 0.64 * k / (nTop - 1), y0 = levels[k % levels.length], top = column(z);
+      lines.push(i => [X0 + i * dx, y0 + soft(top[i] + CLEAR - y0), z]);
+    }
+    for (const s of [1, -1]) for (let k = 0; k < nSide; k++) {   // down the sides, bowing out round wheels and sidepods
+      const y = 0.08 + 0.4 * (k + 0.5) / nSide, z0 = 0.62 + 0.22 * (k % 3);
+      lines.push(i => [X0 + i * dx, y, s * (z0 + soft(side[i] + CLEAR - z0))]);
+    }
     for (let k = 0; k < nFree; k++) { const [y, z] = k % 2 ? [0.5, (k % 4 === 1 ? 1 : -1) * 1.25] : [1.15, (k % 4 === 0 ? 1 : -1) * 0.3];
       lines.push(i => [X0 + i * dx, y, z]); }
     return lines;
