@@ -63,6 +63,7 @@ export function openInspector(parts, focusId, hooks = {}) {
 
   // the car, exploded, with its own materials so parts can fade independently
   const car = buildF1();
+  car.fx?.forEach(o => { o.visible = false; });   // no trails or tyre smoke while it stands in pieces
   for (const k in car.apart) { const a = car.apart[k]; car.parts[k].position.x += a[0]; car.parts[k].position.y += a[1]; car.parts[k].position.z += a[2]; }
   car.group.traverse(o => { if (o.isMesh || o.isLineSegments) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
   scene.add(car.group);

@@ -359,7 +359,6 @@ export function buildVehicles() {
       return [X + (x - cx) * G, 0.25 + (z - 36) * G, out * (Math.abs(Z) - lat)];
     });
   }
-  const REAR_X = -1.18, TRACK = 0.6;
   // ---- finish: the old body, now drawn solid, gets the same polished treatment as the grafted parts: a deep
   // clearcoat over a more metallic, mirror-smooth paint, with the view-angle falloff so it shades like chrome ----
   const polished = new Shaded({ vertexColors: true, metalness: 0.6, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.7, side: THREE.DoubleSide });
@@ -389,38 +388,95 @@ export function buildVehicles() {
     decal(C.frontWing, fwEnd, STAR, [1.79, 0.14, outerZ(fwEnd, s)], [0, face, 0], [0.15, 0.15, 0.008]);
   }
   decal(C.nose, meshOf(C.nose, o => o.material === polished), STAR, [1.12, 0.33, 0], [-Math.PI / 2, 0, 0], [0.16, 0.16, 0.3]);
+  const REAR_X = -1.18, TRACK = 0.6;
   f1.position.y = -0.4;
-  // tyre smoke: a small pool of soft particles shed from the rear tyres while the car is moving
-  const SMOKE = 70, smPos = new Float32Array(SMOKE * 3), smLife = new Float32Array(SMOKE), smSeed = new Float32Array(SMOKE);
-  for (let i = 0; i < SMOKE; i++) { smLife[i] = 0; smSeed[i] = Math.random(); }
-  const smGeo = new THREE.BufferGeometry();
-  smGeo.setAttribute("position", new THREE.BufferAttribute(smPos, 3)); smGeo.setAttribute("aLife", new THREE.BufferAttribute(smLife, 1)); smGeo.setAttribute("aSeed", new THREE.BufferAttribute(smSeed, 1));
-  const smMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uColor: { value: new THREE.Color(0xd9dce3) }, uScale: { value: 300 } },
-    vertexShader: `attribute float aLife; attribute float aSeed; uniform float uScale; varying float vA;
-      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-        vA = aLife * (1.0 - aLife) * 2.2; gl_PointSize = uScale * (0.05 + 0.16 * (1.0 - aLife)) * (0.7 + 0.6 * aSeed) / -mv.z; }`,
-    fragmentShader: `uniform vec3 uColor; varying float vA;
-      void main(){ vec2 c = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(c)) * vA * 0.55; if (a < 0.01) discard; gl_FragColor = vec4(uColor, a); }`,
+  // Effects scale with on-screen motion (0 at rest, up to ~4 while scrolling): at rest a faint wisp and short
+  // trails, while moving denser smoke and long trails.
+  const FX = [];                                         // hidden by the inspector, which shows the car standing still
+
+  // trail lines off the wing tips: crossed ribbons (one flat, one upright) so they read from any angle
+  const trailMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { uT: { value: 0 }, uColor: { value: new THREE.Color(1, 1, 1) }, uA: { value: 0.75 }, uK: { value: 0.3 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uT, uA, uK; uniform vec3 uColor; varying vec2 vUv;
+      void main(){ float u = vUv.x, edge = 1.0 - abs(vUv.y - 0.5) * 2.0;
+        float dash = 0.55 + 0.45 * smoothstep(0.3, 0.5, fract(u * 4.0 - uT * 3.0));
+        float a = pow(1.0 - u, 1.6) * dash * edge * edge * uA * uK; if (a < 0.003) discard;
+        gl_FragColor = vec4(uColor, a); }`,
   });
-  const smoke = new THREE.Points(smGeo, smMat); smoke.frustumCulled = false; f1.add(smoke);
-  let smNext = 0, smAcc = 0;
+  const trails = [];
+  for (const [x, y, z] of [[-1.9, 0.86, 0.47], [-1.9, 0.86, -0.47], [1.62, 0.2, 0.73], [1.62, 0.2, -0.73]]) {
+    const t = new THREE.Group(); t.position.set(x, y, z); t.userData.k = trails.length; f1.add(t); trails.push(t); FX.push(t);
+    for (const upright of [false, true]) {
+      const g = new THREE.PlaneGeometry(1, 0.018); g.translate(-0.5, 0, 0);
+      if (!upright) g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, trailMat); m.renderOrder = 4; t.add(m);
+    }
+  }
+
+  // tyre smoke: soft noisy puffs from the rear contact patches that grow, turn, rise and thin out
+  const puffTex = canvasTex(128, 128, (g, W) => {
+    g.clearRect(0, 0, W, W);
+    for (let i = 0; i < 26; i++) {                       // overlapping soft blobs make an uneven, cloudy disc
+      const a = Math.random() * Math.PI * 2, d = Math.random() * W * 0.16, r = W * (0.16 + Math.random() * 0.18);
+      const x = W / 2 + Math.cos(a) * d, y = W / 2 + Math.sin(a) * d, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, "rgba(255,255,255,0.22)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, W, W);
+    }
+  });
+  const SMOKE = 220, smPos = new Float32Array(SMOKE * 3), smVel = new Float32Array(SMOKE * 3);
+  const smLife = new Float32Array(SMOKE), smSeed = new Float32Array(SMOKE), smStr = new Float32Array(SMOKE), smRate = new Float32Array(SMOKE);
+  for (let i = 0; i < SMOKE; i++) smSeed[i] = Math.random();
+  const smGeo = new THREE.BufferGeometry();
+  smGeo.setAttribute("position", new THREE.BufferAttribute(smPos, 3)); smGeo.setAttribute("aLife", new THREE.BufferAttribute(smLife, 1));
+  smGeo.setAttribute("aSeed", new THREE.BufferAttribute(smSeed, 1)); smGeo.setAttribute("aStr", new THREE.BufferAttribute(smStr, 1));
+  const smMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uMap: { value: puffTex }, uColor: { value: new THREE.Color(0xd9dce3) }, uScale: { value: 300 } },
+    vertexShader: `attribute float aLife; attribute float aSeed; attribute float aStr; uniform float uScale; varying float vA; varying float vRot;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        float age = 1.0 - aLife;
+        vA = smoothstep(0.0, 0.15, age) * aLife * aLife * aStr;
+        vRot = aSeed * 6.283 + age * (aSeed - 0.5) * 3.0;
+        gl_PointSize = uScale * (0.2 + 1.1 * age) * (0.6 + 0.5 * aStr) * (0.8 + 0.4 * aSeed) / -mv.z; }`,
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uColor; varying float vA; varying float vRot;
+      void main(){ vec2 c = gl_PointCoord - 0.5; float s = sin(vRot), k = cos(vRot);
+        float a = texture2D(uMap, vec2(k * c.x - s * c.y, s * c.x + k * c.y) + 0.5).a * vA;
+        if (a < 0.004) discard; gl_FragColor = vec4(uColor, a); }`,
+  });
+  const smoke = new THREE.Points(smGeo, smMat); smoke.frustumCulled = false; f1.add(smoke); FX.push(smoke);
+  let smNext = 0, smAcc = 0, trailLen = 0.4, glow = 0.3;
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
   const f1Tick = (dt, motion, now, dark) => {
-    // wheels roll with how fast the car is moving on screen
-    const roll = (motion * 26 + 0.0) * dt;
-    wheelSpinners.forEach(w => { w.rotation.z -= roll; });
+    const go = Math.min(1, motion / 1.5), t = now / 1000;
+    wheelSpinners.forEach(w => { w.rotation.z -= motion * 26 * dt; });
+
+    // trails: quick to stretch when scrolling starts, slow to settle back
+    const target = 0.4 + 2.8 * go;
+    trailLen += (target - trailLen) * (target > trailLen ? 1 - Math.pow(0.02, dt) : 1 - Math.pow(0.4, dt));
+    glow += (0.3 + 0.7 * go - glow) * (1 - Math.pow(0.05, dt));
+    trailMat.uniforms.uK.value = glow;
+    const w = 0.6 + 0.9 * go;
+    trails.forEach(tr => { const k = tr.userData.k; tr.scale.set(trailLen * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
+
     smMat.uniforms.uColor.value.set(dark ? 0xd9dce3 : 0x8a8f99);
-    smAcc += Math.max(0, motion - 0.12) * dt * 90;          // emit only when it is really moving
+    smAcc += (6 + 70 * go) * dt;
     while (smAcc > 1) { smAcc -= 1;
-      const i = smNext; smNext = (smNext + 1) % SMOKE; const side = i % 2 ? 1 : -1;
-      smPos[i * 3] = REAR_X - 0.1 * Math.random(); smPos[i * 3 + 1] = 0.05 + 0.04 * Math.random(); smPos[i * 3 + 2] = side * (TRACK + 0.08 * Math.random()); smLife[i] = 1;
+      const i = smNext, side = i % 2 ? 1 : -1, r = Math.random; smNext = (smNext + 1) % SMOKE;
+      smPos[i * 3] = REAR_X - 0.16 - 0.06 * r(); smPos[i * 3 + 1] = 0.03 + 0.03 * r(); smPos[i * 3 + 2] = side * (TRACK + 0.1 * (r() - 0.5));
+      smVel[i * 3] = -(0.25 + 1.1 * go) * (0.7 + 0.6 * r()); smVel[i * 3 + 1] = 0.12 + 0.25 * r(); smVel[i * 3 + 2] = side * (0.05 + 0.2 * r());
+      smLife[i] = 1; smStr[i] = 0.35 + 0.55 * go; smRate[i] = 1 / (1.8 - 0.6 * go);
     }
+    const drag = Math.pow(0.35, dt);
     for (let i = 0; i < SMOKE; i++) if (smLife[i] > 0) {
-      smLife[i] = Math.max(0, smLife[i] - dt * 0.9);
-      smPos[i * 3] -= dt * (0.9 + smSeed[i]); smPos[i * 3 + 1] += dt * (0.25 + 0.3 * smSeed[i]); smPos[i * 3 + 2] += dt * 0.25 * Math.sign(smPos[i * 3 + 2]);
+      smLife[i] = Math.max(0, smLife[i] - dt * smRate[i]);
+      const j = i * 3, q = smSeed[i] * 20;
+      smVel[j] *= drag; smVel[j + 2] *= drag; smVel[j + 1] = smVel[j + 1] * drag + 0.12 * dt;   // slows down, keeps rising
+      smPos[j] += smVel[j] * dt; smPos[j + 1] += smVel[j + 1] * dt + 0.02 * Math.sin(t * 3 + q) * dt;
+      smPos[j + 2] += smVel[j + 2] * dt + 0.03 * Math.sin(t * 2.3 + q) * dt;
     }
-    smGeo.attributes.position.needsUpdate = true; smGeo.attributes.aLife.needsUpdate = true;
+    for (const a of ["position", "aLife", "aStr"]) smGeo.attributes[a].needsUpdate = true;
   };
   const f1Apart = {
     frontWing: [0.75, 0.05, 0], nose: [0.45, 0.2, 0], halo: [0, 0.6, 0], engineCover: [-0.1, 0.75, 0], powerUnit: [0, 0.35, 0],
@@ -611,7 +667,7 @@ export function buildVehicles() {
 
   return {
     models: [
-      { group: f1, parts: C, apart: f1Apart, labels: f1Labels, tick: f1Tick },
+      { group: f1, parts: C, apart: f1Apart, labels: f1Labels, streaks: trailMat, fx: FX, tick: f1Tick },
       { group: flight, parts: FL, apart: flightApart, labels: {}, streaks: streakMat, tick: flightTick },
       { group: rocket, parts: R, apart: rocketApart, labels: {}, plume: plumeMat },
     ],
