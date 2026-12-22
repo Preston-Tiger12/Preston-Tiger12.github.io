@@ -2,6 +2,27 @@
 
 All notable changes to the portfolio site.
 
+## 1.2.4 · 22 December 2026
+
+### Added
+- **A new F1 car.** The original body is fused with the detailed parts from the Anatomy model: halo, power unit, gearbox, suspension, floor and the stretched engine cover. It has gold mirrors, a polished chrome finish, and livery from the Tiger cards: the Tiger orbit on the sidepods and rear wing, "Be Brave" on the engine cover and a star on the nose and front wing.
+- **The car looks like it is moving.** The five-spoke gold wheels roll all the time and spin up when you scroll. Light trails come off the wing tips, speed streaks run along the ground under the tyres, and exhaust smoke stretches out the faster you scroll.
+- **A magic circle under the car.** Once the page has loaded it draws itself in about 7 seconds: two rings, a band of rune ticks, a chain of stars and a cyan six-pointed star traced by two pens, with white stars floating up from it. It fades when the car is taken apart and draws itself again when the car comes back.
+- **A night sky in dark mode** on Home and About: layered stars, orbit arcs, a ringed planet and the odd shooting star, sometimes two or three at once. The footer is lightly blurred so the sky runs behind it.
+- **Constellation tabs.** The navigation draws each page as a small constellation: a house for Home, a figure for About, a sun for the solar project and a lightning bolt for the piezo harvester.
+- **A glassy floor** under the car and the skateboard that reflects the sky, and fades away when they take off.
+- **Inspector upgrades.** It now opens with the car assembled and has an "Explode view" button. Airflow lines flow around the body and under the rear wing and never pass through it, with an on/off switch and a slider for how many lines. It has the night sky, the floor, a blueprint grid and the magic circle.
+
+### Changed
+- **Faster pages.** The car draws with about a third fewer draw calls, shaders are prepared in stages so the loading screen clears sooner, the next pages load quietly in the background while you are on Home, and the previous page's 3D scene is freed when you leave it.
+- **Contact on phones.** The rocket keeps to its own lane beside the contact cards, so it no longer covers them, and the email address wraps before the @.
+- **Updates load together.** Every script now carries the build number, so a returning visitor never gets a mix of new and cached code.
+- **Scrollbars** are hidden across the site.
+
+### Fixed
+- **White flash when closing the inspector.** The overlay now fades out before its 3D canvas is released.
+- **Reduced motion.** With "reduce motion" turned on, the magic circle is simply there, the wheels only turn when you scroll and the shooting stars and sparks are off.
+
 ## 1.2.3 · 21 December 2026
 
 ### Added

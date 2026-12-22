@@ -9,13 +9,14 @@
 <meta property="og:title" content="Ntwali Preston (Tiger), Mechanical Engineering">
 <meta property="og:description" content="Second-year mechanical engineering student at the University of Hull: robotics, mechatronics, avionics and space. Looking for a 12-month industrial placement from summer 2027.">
 <meta property="og:url" content="https://preston-tiger12.github.io/">
-<link rel="icon" href="favicon.svg?v=1.2.3" type="image/svg+xml">
+<link rel="icon" href="favicon.svg?v=1.2.4" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Newsreader:ital,opsz,wght@1,6..72,300;1,6..72,400&family=Pinyon+Script&display=swap">
 <link rel="stylesheet" href="vendor/gsap/lenis.css">
-<link rel="stylesheet" href="portfolio.css?v=1.2.3">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
+<link rel="stylesheet" href="portfolio.css?v=1.2.4">
+<!-- every module is fetched with this build's ?v=, so a returning visitor never mixes new and cached code -->
+<script type="importmap">{"imports": {"three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/", "./layouts/boards.js": "./layouts/boards.js?v=1.2.4", "./layouts/explore.js": "./layouts/explore.js?v=1.2.4", "./layouts/floor.js": "./layouts/floor.js?v=1.2.4", "./layouts/home.js": "./layouts/home.js?v=1.2.4", "./layouts/inspect.js": "./layouts/inspect.js?v=1.2.4", "./layouts/mcl38.js": "./layouts/mcl38.js?v=1.2.4", "./layouts/orbit-scene.js": "./layouts/orbit-scene.js?v=1.2.4", "./layouts/piezo-scene.js": "./layouts/piezo-scene.js?v=1.2.4", "./layouts/solare-scene.js": "./layouts/solare-scene.js?v=1.2.4", "./layouts/solare.js": "./layouts/solare.js?v=1.2.4", "./layouts/space.js": "./layouts/space.js?v=1.2.4", "./layouts/vehicles.js": "./layouts/vehicles.js?v=1.2.4"}}</script>
 <script>
   document.documentElement.classList.add("js");
   try { const t = localStorage.getItem("hangar-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -24,7 +25,7 @@
   // Stale-page guard: GitHub Pages lets browsers reuse this page for 10 minutes. If version.json
   // (always fetched fresh) names a newer build than this page, reload once to pick it up.
   (function () {
-    var BUILD = "1.2.3";
+    var BUILD = "1.2.4";
     try {
       fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
         if (!v || v.build === BUILD) return;
@@ -81,6 +82,6 @@
 <script src="vendor/gsap/SplitText.min.js"></script>
 <script src="vendor/gsap/ScrambleTextPlugin.min.js"></script>
 <script src="vendor/gsap/lenis.min.js"></script>
-<script src="portfolio.js?v=1.2.3"></script>
+<script src="portfolio.js?v=1.2.4"></script>
 </body>
 </html>
