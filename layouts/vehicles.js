@@ -120,21 +120,10 @@ export function buildVehicles() {
   const toSite = (x, y, z) => [x * S + OX, z * S, -y * S];
   // look: the old car's materials (clearcoat livery, carbon weave, gold rims, titanium), on Pres's geometry
   const ds = m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };   // the figure's shells are open in places
-  const M = { livery: ds(livery), carbon: ds(carbon), dark: ds(anthracite), rubber: ds(rubber), rim: ds(rim), gold: ds(goldPaint),
-    titanium: ds(titanium), steel: ds(steel), chrome: ds(chrome),
+  const metal = (color, roughness) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.95, roughness, clearcoat: 0.4, envMapIntensity: 1.4, side: THREE.DoubleSide });
+  const M = { livery: ds(livery), carbon: ds(carbon), dark: ds(anthracite), rubber: ds(rubber), rim: metal(GOLD, 0.28), gold: ds(goldPaint),
+    titanium: metal(0xb9bcc4, 0.3), steel: metal(0xd6d9de, 0.24), chrome: metal(0xffffff, 0.08),
     light: new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 1.6, side: THREE.DoubleSide }) };
-  const METAL = [[/^(crankcase|bank|plenum)/, "steel"], [/^(cam-cover|gearbox|intake)/, "carbon"], [/^coil/, "gold"], [/^(turbine|exhaust|tailpipe)/, "titanium"],
-    [/^(compressor|mgu)/, "chrome"], [/^hv-cable/, "gold"], [/^rain-light/, "light"], [/^disc/, "dark"], [/^caliper-bracket/, "steel"],
-    [/^caliper/, "gold"], [/^nut/, "rim"], [/^spar/, "carbon"], [/^(upright|hub|joint|bracket|rod-end)/, "steel"]];
-  const matKey = (p, n) => {
-    if (p.paint === "blue") return "livery";
-    if (p.paint === "carbon") return "carbon";
-    if (p.paint === "rubber") return "rubber";
-    if (p.paint === "compound") return "gold";
-    if (p.paint === "gold") return p.piece === "tyres" ? "rim" : "gold";
-    for (const [re, k] of METAL) if (re.test(n)) return k;
-    return "steel";
-  };
   // two-tone livery like the old car: blue above, anthracite below, a thin gold pinstripe between (heights in cm)
   const STRIPE = [23, 25.5];
   const groupOf = p => {
@@ -154,16 +143,12 @@ export function buildVehicles() {
   for (const p of meshParts(MCL38, { around: 32, tyreAround: 56, BR: 10, BC: 18 })) {
     if (!p.pos.length || groupOf(p) === "skip") continue;
     const n = p.name.split(".").slice(1).join(".").replace(/#\d+$/, "");
-    const mk = matKey(p, n), g0 = groupOf(p), P = p.pos, N = p.nor;
+    const mk = p.mat, g0 = groupOf(p), P = p.pos, N = p.nor;
     for (let i = 0; i < P.length; i += 9) {
       const side = (P[i + 1] + P[i + 4] + P[i + 7]) / 3;
       const g = g0 || (side < 0 ? "sidepodL" : "sidepodR");
       const k = (buckets[g] ||= {})[mk] ||= { pos: [], nor: [], col: [] };
-      // the figure's triangles do not all wind the same way: make each one face along its own normal
-      const ex = [P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]], ey = [P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]];
-      const fx = ex[1] * ey[2] - ex[2] * ey[1], fy = ex[2] * ey[0] - ex[0] * ey[2], fz = ex[0] * ey[1] - ex[1] * ey[0];
-      const order = fx * (N[i] + N[i + 3] + N[i + 6]) + fy * (N[i + 1] + N[i + 4] + N[i + 7]) + fz * (N[i + 2] + N[i + 5] + N[i + 8]) < 0 ? [0, 2, 1] : [0, 1, 2];
-      for (const v of order) { const j = i + v * 3;
+      for (let v = 0; v < 3; v++) { const j = i + v * 3;
         k.pos.push(...toSite(P[j], P[j + 1], P[j + 2]));
         k.nor.push(N[j], N[j + 2], -N[j + 1]);
         const z = P[j + 2], c = z > STRIPE[1] ? cBlue : z > STRIPE[0] ? cGold : cDark;
