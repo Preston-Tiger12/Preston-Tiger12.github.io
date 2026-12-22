@@ -205,19 +205,19 @@ export function buildVehicles() {
   for (const s of [1, -1]) C.floor.add(put(new THREE.Mesh(fin([[0.5, 0.05], [-1.3, 0.05], [-1.3, 0.1], [0.4, 0.08]], 0.01), carbon), 0, 0, s * 0.61));
   C.nose = grp("nose", f1);
   C.nose.add(new THREE.Mesh(loft([
-    { x: 1.74, y: 0.15, w: 0.04, h: 0.025 }, { x: 1.45, y: 0.17, w: 0.07, h: 0.045 }, { x: 1.1, y: 0.205, w: 0.1, h: 0.07 },
-    { x: 0.75, y: 0.245, w: 0.14, h: 0.1, p: 2.8 }, { x: 0.5, y: 0.28, w: 0.18, h: 0.13, p: 3 },
+    { x: 1.74, y: 0.15, w: 0.045, h: 0.035 }, { x: 1.45, y: 0.18, w: 0.08, h: 0.07 }, { x: 1.1, y: 0.22, w: 0.12, h: 0.12 },
+    { x: 0.75, y: 0.245, w: 0.16, h: 0.16, p: 2.8 }, { x: 0.5, y: 0.26, w: 0.19, h: 0.18, p: 3 },
   ], { color: f1Colour }), livery));
   C.chassis = grp("chassis", f1);
   C.chassis.add(new THREE.Mesh(loft([
-    { x: 0.5, y: 0.28, w: 0.18, h: 0.13, p: 3 }, { x: 0.3, y: 0.31, w: 0.23, h: 0.16, p: 3.2 }, { x: 0.05, y: 0.32, w: 0.26, h: 0.17, p: 3.5 },
+    { x: 0.5, y: 0.26, w: 0.19, h: 0.18, p: 3 }, { x: 0.3, y: 0.28, w: 0.23, h: 0.19, p: 3.2 }, { x: 0.05, y: 0.3, w: 0.26, h: 0.19, p: 3.5 },
     { x: -0.3, y: 0.31, w: 0.25, h: 0.17, p: 3.5 }, { x: -0.75, y: 0.29, w: 0.2, h: 0.15, p: 3 }, { x: -1.15, y: 0.27, w: 0.13, h: 0.11 },
     { x: -1.45, y: 0.25, w: 0.07, h: 0.07 }, { x: -1.62, y: 0.24, w: 0.03, h: 0.035 },
   ], { color: f1Colour }), livery));
   const tub = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), anthracite); tub.scale.set(0.24, 0.05, 0.13); tub.position.set(0.22, 0.465, 0); C.chassis.add(tub);
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 16), goldPaint); helmet.position.set(0.14, 0.52, 0); C.chassis.add(helmet);
   const visor = new THREE.Mesh(new THREE.SphereGeometry(0.077, 24, 16, -0.7, 1.4, 1.25, 0.45), glass); visor.position.copy(helmet.position); visor.rotation.y = Math.PI / 2; C.chassis.add(visor);
-  for (const s of [1, -1]) { C.chassis.add(rod([0.42, 0.42, s * 0.2], [0.45, 0.45, s * 0.33], 0.008, carbon)); C.chassis.add(put(new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.04, 0.1, 2, 0.01), anthracite), 0.45, 0.46, s * 0.36)); }
+  for (const s of [1, -1]) { C.chassis.add(rod([0.42, 0.42, s * 0.2], [0.45, 0.45, s * 0.33], 0.008, goldPaint)); C.chassis.add(put(new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.04, 0.1, 2, 0.01), goldPaint), 0.45, 0.46, s * 0.36)); }
   C.engineCover = grp("engineCover", f1);
   C.engineCover.add(new THREE.Mesh(loft([
     { x: 0.13, y: 0.52, w: 0.07, h: 0.06, p: 3 }, { x: -0.1, y: 0.51, w: 0.09, h: 0.09 }, { x: -0.45, y: 0.46, w: 0.08, h: 0.08 },
