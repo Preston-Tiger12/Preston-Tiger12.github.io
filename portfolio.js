@@ -71,7 +71,8 @@ function route() {
   const pages = [...(home ? [["home", "Home"], ["about", "About"]] : []), ...projects.map(x => [x.id, x.tab])];
   const on = id => (isPage ? id === p : p && p.id === id);
   $("#tabs").innerHTML = pages.map(([id, name], i) =>
-    `<a href="#${esc(id)}" ${on(id) ? 'aria-current="page"' : ""}><span class="tn">${pad(i + 1)}</span>${esc(name)}</a>`).join("");
+    `<a href="#${esc(id)}" ${on(id) ? 'aria-current="page"' : ""} style="--dy:${[0, -6, 5, -3, 6, -4][i % 6]}px"><i class="ts" aria-hidden="true"></i><span class="tn">${pad(i + 1)}</span>${esc(name)}</a>`).join("");
+  drawConstellation();
   $("#menuLinks").innerHTML = [...pages.map(([id, name]) => [`#${id}`, name, ""]), ...(home ? [["#home", "Contact", "contact"]] : [])]
     .map(([href, name, to], i) => `<a href="${esc(href)}" ${to ? `data-scroll="${to}"` : ""} ${!to && on(href.slice(1)) ? 'aria-current="page"' : ""} style="--i:${i}"><span class="mn">${pad(i + 1)}</span><span class="mt">${esc(name)}</span></a>`).join("");
   document.body.classList.toggle("is-home", isPage);
@@ -82,6 +83,20 @@ function route() {
   render(p);
   goTop();
 }
+
+// the page tabs as a constellation: a fine line joins each tab's star to the next
+function drawConstellation() {
+  const nav = $("#tabs"); if (!nav) return;
+  requestAnimationFrame(() => {
+    const box = nav.getBoundingClientRect(), pts = [...nav.querySelectorAll(".ts")].map(t => { const r = t.getBoundingClientRect(); return `${(r.left + r.width / 2 - box.left).toFixed(1)},${(r.top + r.height / 2 - box.top).toFixed(1)}`; });
+    let svg = nav.querySelector(".nav-lines");
+    if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.classList.add("nav-lines"); svg.setAttribute("aria-hidden", "true"); nav.prepend(svg); }
+    svg.setAttribute("viewBox", `0 0 ${box.width.toFixed(1)} ${box.height.toFixed(1)}`);
+    svg.innerHTML = pts.length > 1 ? `<polyline points="${pts.join(" ")}"/>` : "";
+  });
+}
+addEventListener("resize", drawConstellation);
+document.fonts?.ready.then(drawConstellation);
 
 const menu = $("#menu"), menuBtn = $("#menuBtn");
 let menuTimer = 0;

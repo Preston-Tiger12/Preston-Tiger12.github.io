@@ -21,6 +21,7 @@
 import * as THREE from "three";
 import { buildBoards } from "./boards.js";
 import { buildVehicles } from "./vehicles.js";
+import { Reflector } from "three/addons/objects/Reflector.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = t => t * t * (3 - 2 * t);
@@ -88,6 +89,43 @@ function create() {
   const model = new THREE.Group(), roll = new THREE.Group();
   model.add(roll); scene.add(model);
   for (const M of MODELS) { roll.add(M.group); M.home = {}; for (const k in M.apart) M.home[k] = M.parts[k].position.clone(); }
+
+  // glossy floor under the grounded models (F1 and skateboard): it mirrors the model, carries reflected stars and
+  // fades out at its rim; it fades away for the flying models, mid-swap and while the model is taken apart
+  const GROUNDED = MODELS.map((M, i) => i === 0 || i === 3);
+  const groundY = MODELS.map(M => { const b = new THREE.Box3(); M.group.updateMatrixWorld(true);
+    M.group.traverse(o => { if (o.isMesh && !o.userData.decal && o.geometry.attributes.position.count > 8) b.expandByObject(o); }); return b.isEmpty() ? 0 : b.min.y; });
+  const FLOOR_R = 2.7, reflect = !weak || location.search.includes("debug");
+  const floorShader = {
+    name: "GlossFloor",
+    uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: new THREE.Matrix4() }, uA: { value: 0 }, uT: { value: 0 }, uDark: { value: 1 }, uRefl: { value: reflect ? 1 : 0 } },
+    vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vP;
+      void main(){ vUv = textureMatrix * vec4(position, 1.0); vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uA, uT, uDark, uRefl; varying vec4 vUv; varying vec2 vP;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main(){
+        float r = length(vP) / ${FLOOR_R.toFixed(2)}, edge = 1.0 - smoothstep(0.3, 1.0, r);
+        vec4 refl = uRefl > 0.5 ? texture2DProj(tDiffuse, vUv) : vec4(0.0);
+        // reflected stars: one jittered point in some cells of a grid, twinkling slowly
+        vec2 g = vP * 7.0, id = floor(g), f = fract(g) - 0.5 - (vec2(h(id + 1.7), h(id + 4.3)) - 0.5) * 0.7;
+        float star = step(0.9, h(id)) * smoothstep(0.07, 0.0, length(f)) * (0.55 + 0.45 * sin(uT * 1.7 + h(id) * 40.0));
+        vec3 base = vec3(0.93, 0.93, 0.91) * (1.0 - uDark);   // dark mode adds light only (see blending below)
+        vec3 glow = vec3(0.32, 0.16, 0.58) * (1.0 - smoothstep(0.0, 0.7, r)) * 0.45 * uDark;
+        float k = refl.a * (1.0 - 0.6 * r);
+        // light: the reflection replaces some of the pale floor, so dark parts show dark; dark: it adds light
+        vec3 col = mix(mix(base, refl.rgb, 0.4 * k), base + refl.rgb * 0.6 * k, uDark) + glow + vec3(0.85, 0.88, 1.0) * star * uDark;
+        gl_FragColor = vec4(col, uA * edge * mix(0.55, 1.0, uDark));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  };
+  const floorGeo = new THREE.CircleGeometry(FLOOR_R, 72);
+  const floor = reflect ? new Reflector(floorGeo, { shader: floorShader, textureWidth: 512, textureHeight: 512, multisample: 2 })
+    : new THREE.Mesh(floorGeo, new THREE.ShaderMaterial({ ...floorShader, uniforms: THREE.UniformsUtils.clone(floorShader.uniforms) }));
+  Object.assign(floor.material, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  floor.rotation.x = -Math.PI / 2; floor.visible = false; roll.add(floor);
+  let floorA = 0;
+  const up = new THREE.Vector3(), toCam = new THREE.Vector3();
   const LAST = MODELS.length - 1;
 
   const cur = { ...POSE, x: -2.4 }, tgt = { ...POSE };   // the first model drives in from the left
@@ -135,6 +173,7 @@ function create() {
     renderer.setSize(W, H, false);
     camera.aspect = W / H; camera.updateProjectionMatrix();
     halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z; halfW = halfH * camera.aspect;
+    floor.getRenderTarget?.().setSize(Math.round(W * DPR * 0.6), Math.round(H * DPR * 0.6));
     measure();
   };
   resize();
@@ -190,6 +229,17 @@ function create() {
       inner.material.uniforms.uA.value = fx; inner.material.uniforms.uT.value = t;
       inner.scale.x = 1 + 0.06 * Math.sin(t * 19) * Math.sin(t * 5.3);
     }
+    const want = GROUNDED[bi] ? (1 - smooth(clamp(mid * 1.6, 0, 1))) * (1 - e) : 0;
+    floorA += (want - floorA) * (1 - Math.pow(0.004, dt));
+    floor.position.y = groundY[bi] - 0.003;
+    model.updateMatrixWorld(true);
+    up.set(0, 1, 0).transformDirection(floor.parent.matrixWorld); toCam.setFromMatrixPosition(floor.matrixWorld).subVectors(camera.position, toCam).normalize();
+    const fa = floorA * smooth(clamp((up.dot(toCam) - 0.03) / 0.2, 0, 1));    // gone when seen from below
+    floor.visible = fa > 0.004;
+    Object.assign(floor.material.uniforms.uA, { value: fa }); floor.material.uniforms.uT.value = now / 1000; floor.material.uniforms.uDark.value = dark ? 1 : 0;
+    // dark: the floor only adds light (reflection, glow, stars), so it never dims the page text under the canvas
+    const fb = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+    if (floor.material.blending !== fb) { floor.material.blending = fb; floor.material.needsUpdate = true; }
     mouseLight.position.set(pointer.sx * halfW, pointer.sy * halfH, 4);
     mouseLight.intensity = dark ? 26 : 10;
 
@@ -204,8 +254,12 @@ function create() {
   // compile the first model's shaders before its first frame, then the others one by one in the background, so
   // neither the first draw nor a later model swap stalls on compiling (in parallel where the browser supports it)
   let compiled = false;
-  const ready = renderer.compileAsync(MODELS[0].group, camera, scene).catch(() => {}).then(() => { compiled = true; last = performance.now(); });
-  ready.then(() => MODELS.slice(1).reduce((p, M) => p.then(() => new Promise(r => setTimeout(r, 300))).then(() => inst && renderer.compileAsync(M.group, camera, scene)).catch(() => {}), Promise.resolve()));
+  // the floor's reflection renders the model into a texture, which needs its own shader variants: compile those too
+  const intoFloor = obj => { if (!floor.getRenderTarget) return Promise.resolve(); renderer.setRenderTarget(floor.getRenderTarget()); const p = renderer.compileAsync(obj, camera, scene); renderer.setRenderTarget(null); return p; };
+  const ready = Promise.all([renderer.compileAsync(MODELS[0].group, camera, scene), renderer.compileAsync(floor, camera, scene), intoFloor(MODELS[0].group)])
+    .catch(() => {}).then(() => { compiled = true; last = performance.now(); });
+  ready.then(() => MODELS.slice(1).reduce((p, M, i) => p.then(() => new Promise(r => setTimeout(r, 300)))
+    .then(() => inst && Promise.all([renderer.compileAsync(M.group, camera, scene), GROUNDED[i + 1] ? intoFloor(M.group) : null])).catch(() => {}), Promise.resolve()));
   raf = requestAnimationFrame(frame);
   const onVis = () => { visible = !document.hidden; last = performance.now(); };
   document.addEventListener("visibilitychange", onVis);
@@ -226,7 +280,7 @@ function create() {
       removeEventListener("pointermove", onPointer); removeEventListener("resize", resize); document.removeEventListener("visibilitychange", onVis);
       const free = m => { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) u.value.dispose(); m.dispose(); };
       scene.traverse(o => { o.geometry?.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(free); });
-      envRT?.dispose(); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss(); host.remove();
+      floor.dispose?.(); envRT?.dispose(); pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss(); host.remove();
     },
   };
 }
