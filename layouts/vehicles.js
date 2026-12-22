@@ -356,30 +356,9 @@ export function buildVehicles(onlyF1 = false) {
   decal(C.nose, meshOf(C.nose, o => o.material === polished), STAR, [1.12, 0.33, 0], [-Math.PI / 2, 0, 0], [0.16, 0.16, 0.3]);
   const REAR_X = -1.18, TRACK = 0.6;
   f1.position.y = -0.4;
-  // Effects scale with on-screen motion (0 at rest, up to ~4 while scrolling): at rest a faint wisp of smoke and the
-  // magic circle, while moving denser smoke and long trails.
+  // Effects scale with on-screen motion (0 at rest, up to ~4 while scrolling): a faint wisp of smoke at rest,
+  // denser and longer while moving; the magic circle stays, dimming a little while moving.
   const FX = [];                                         // hidden by the inspector, which shows the car standing still
-
-  // trail lines off the wing tips: crossed ribbons (one flat, one upright) so they read from any angle
-  const trailMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    uniforms: { uT: { value: 0 }, uColor: { value: new THREE.Color(1, 1, 1) }, uA: { value: 0.75 }, uK: { value: 0.3 } },
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform float uT, uA, uK; uniform vec3 uColor; varying vec2 vUv;
-      void main(){ float u = vUv.x, edge = 1.0 - abs(vUv.y - 0.5) * 2.0;
-        float dash = 0.55 + 0.45 * smoothstep(0.3, 0.5, fract(u * 4.0 + uT * 3.0));   // u is 1 at the wing tip: dashes run back
-        float a = pow(u, 1.6) * dash * edge * edge * uA * uK; if (a < 0.003) discard;
-        gl_FragColor = vec4(uColor, a); }`,
-  });
-  const trails = [];
-  for (const [x, y, z] of [[-1.9, 0.86, 0.47], [-1.9, 0.86, -0.47], [1.62, 0.2, 0.73], [1.62, 0.2, -0.73]]) {
-    const t = new THREE.Group(); t.position.set(x, y, z); t.userData.k = trails.length; f1.add(t); trails.push(t); FX.push(t);
-    for (const upright of [false, true]) {
-      const g = new THREE.PlaneGeometry(1, 0.018); g.translate(-0.5, 0, 0);
-      if (!upright) g.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, trailMat); m.renderOrder = 4; t.add(m);
-    }
-  }
 
   const puffTex = canvasTex(128, 128, (g, W) => {
     g.clearRect(0, 0, W, W);
@@ -411,8 +390,8 @@ export function buildVehicles(onlyF1 = false) {
         if (a < 0.004) discard; gl_FragColor = vec4(uColor, a); }`,
   });
   const smoke = new THREE.Points(smGeo, smMat); smoke.frustumCulled = false; f1.add(smoke); FX.push(smoke);
-  // magic circle on the ground round the car while it rests: an outer chain of stars and an inner six-pointed star,
-  // turning slowly in opposite directions; it gives way to the speed trails when the page scrolls
+  // magic circle on the ground round the car: two fine rings with a band of rune-like ticks, a chain of stars
+  // between them, and an inner six-pointed star on its own ring, the layers turning slowly in opposite directions
   const keepAlpha = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
   const starMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, ...keepAlpha,
@@ -440,27 +419,29 @@ export function buildVehicles(onlyF1 = false) {
     g.add(new THREE.LineSegments(lg, chainMat)); magic.add(g); return g;
   };
   const outerRing = ring(30, 2.25, true), innerRing = ring(6, 1.7, false);
+  const circle = (r, n = 160) => { const p = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); return new THREE.Line(g, chainMat); };
+  const band = new THREE.Group(); magic.add(band);
+  band.add(circle(2.42), circle(2.08), circle(1.7, 96));
+  const ticks = [];                                     // rune band: ticks of three lengths in an irregular, repeating rhythm
+  for (let i = 0; i < 120; i++) { const a = i / 120 * Math.PI * 2, l = [0.05, 0.1, 0.16][(i * 7 + (i >> 2)) % 3], c = Math.cos(a), sn = Math.sin(a);
+    ticks.push(c * 2.42, 0, sn * 2.42, c * (2.42 - l), 0, sn * (2.42 - l)); }
+  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.Float32BufferAttribute(ticks, 3));
+  band.add(new THREE.LineSegments(tg, chainMat));
   let spell = 1;
-  let smNext = 0, smAcc = 0, trailLen = 0, glow = 0;
+  let smNext = 0, smAcc = 0;
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
   const f1Tick = (dt, motion, now, dark) => {
     const go = Math.min(1, motion / 1.5), t = now / 1000;
     wheelSpinners.forEach(w => { w.rotation.z -= motion * 26 * dt; });
 
-    // at rest: the magic circle; scrolling: it fades and the trails stretch out (quick to grow, slow to settle back)
-    spell += (1 - Math.min(1, go * 1.6) - spell) * (1 - Math.pow(0.03, dt));
-    magic.visible = spell > 0.01;
-    outerRing.rotation.y = t * 0.05; innerRing.rotation.y = -t * 0.09;
+    // the circle dims a little while the page scrolls
+    spell += (1 - 0.4 * go - spell) * (1 - Math.pow(0.03, dt));
+    outerRing.rotation.y = t * 0.05; innerRing.rotation.y = -t * 0.09; band.rotation.y = -t * 0.02;
     starMat.uniforms.uA.value = spell * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = spell * (dark ? 0.35 : 0.45);
     const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;
     if (starMat.blending !== mb) { starMat.blending = chainMat.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = true; }
     starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6);
-    const target = 2.8 * go;
-    trailLen += (target - trailLen) * (target > trailLen ? 1 - Math.pow(0.02, dt) : 1 - Math.pow(0.4, dt));
-    glow += (go - glow) * (1 - Math.pow(0.05, dt));
-    trailMat.uniforms.uK.value = glow;
-    const w = 0.6 + 0.9 * go;
-    trails.forEach(tr => { const k = tr.userData.k; tr.visible = trailLen > 0.03; tr.scale.set(Math.max(trailLen, 0.001) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
 
     smMat.uniforms.uColor.value.set(dark ? 0xd9dce3 : 0x8a8f99);
     smAcc += (6 + 70 * go) * dt;
@@ -490,7 +471,7 @@ export function buildVehicles(onlyF1 = false) {
     powerUnit: ["powerUnit", [-0.72, 0.42, 0.1]], floor: ["floor", [-0.3, 0.06, 0.56]], rearWing: ["rearWing", [-1.68, 0.8, 0.3]], tyres: ["wheelRL", [-1.18, 0.42, 0.74]],
   };
 
-  const f1Model = { group: f1, parts: C, apart: f1Apart, labels: f1Labels, streaks: trailMat, fx: FX, tick: f1Tick };
+  const f1Model = { group: f1, parts: C, apart: f1Apart, labels: f1Labels, fx: FX, tick: f1Tick };
   if (onlyF1) return { models: [f1Model] };
 
   const jet = new THREE.Group(); jet.name = "jet";
