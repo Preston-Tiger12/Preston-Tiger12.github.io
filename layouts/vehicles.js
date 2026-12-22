@@ -6,6 +6,9 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { MCL38, meshParts } from "./mcl38.js";
 import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 
 const BLUE = 0x1a3fd6, GOLD = 0xe5be01;
 const cBlue = new THREE.Color(0x2350f0), cDark = new THREE.Color(0x17181d), cGold = new THREE.Color(GOLD);
@@ -435,7 +438,10 @@ export function buildVehicles(onlyF1 = false) {
         float cross = max(exp(-abs(c.x) * 14.0) * exp(-abs(c.y) * 2.6), exp(-abs(c.y) * 14.0) * exp(-abs(c.x) * 2.6));
         float a = (cross + exp(-dot(c, c) * 18.0)) * vTw * uA; if (a < 0.01) discard; gl_FragColor = vec4(uColor, a); }`,
   });
-  const chainMat = new THREE.LineBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0, depthWrite: false, ...keepAlpha });
+  // fat lines (plain WebGL lines are always 1px), so the circle can flare up thick and bright while it is being cast
+  const DPR = Math.min(devicePixelRatio || 1, 2);
+  const chainMat = new LineMaterial({ color: 0xffe9b0, linewidth: 1.1 * DPR, transparent: true, opacity: 0, depthWrite: false, ...keepAlpha });
+  const fat = seg => { const g = new LineSegmentsGeometry(); g.setPositions(seg); const l = new LineSegments2(g, chainMat); l.frustumCulled = false; return l; };
   const magic = new THREE.Group(); magic.position.set(0.05, 0.006, 0); f1.add(magic); FX.push(magic);
   const ring = (n, r, linkAll) => {
     const g = new THREE.Group(), pos = [], seed = [], seg = [];
@@ -445,27 +451,31 @@ export function buildVehicles(onlyF1 = false) {
     const link = (i, j) => seg.push(pos[i * 3], 0, pos[i * 3 + 2], pos[j * 3], 0, pos[j * 3 + 2]);
     if (linkAll) for (let i = 0; i < n; i++) link(i, (i + 1) % n);
     else for (let i = 0; i < n; i++) link(i, (i + 2) % n);           // every other star: two triangles, a six-pointed star
-    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(seg, 3));
-    g.add(new THREE.LineSegments(lg, chainMat)); magic.add(g); return g;
+    g.add(fat(seg)); magic.add(g); return g;
   };
   const outerRing = ring(30, 2.25, true), innerRing = ring(6, 1.7, false);
-  const circle = (r, n = 160) => { const p = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); return new THREE.Line(g, chainMat); };
+  const circle = (r, n = 160) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2;
+    p.push(Math.cos(a) * r, 0, Math.sin(a) * r, Math.cos(b) * r, 0, Math.sin(b) * r); } const l = fat(p); l.userData.r = r; return l; };
   const band = new THREE.Group(); magic.add(band);
   band.add(circle(2.42), circle(2.08), circle(1.7, 96));
   const ticks = [];                                     // rune band: ticks of three lengths in an irregular, repeating rhythm
   for (let i = 0; i < 120; i++) { const a = i / 120 * Math.PI * 2, l = [0.05, 0.1, 0.16][(i * 7 + (i >> 2)) % 3], c = Math.cos(a), sn = Math.sin(a);
     ticks.push(c * 2.42, 0, sn * 2.42, c * (2.42 - l), 0, sn * (2.42 - l)); }
-  const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.Float32BufferAttribute(ticks, 3));
-  band.add(new THREE.LineSegments(tg, chainMat));
+  band.add(fat(ticks));
   // casting: once the page has loaded, each line traces itself and the stars appear in turn, outside in
   const castPlan = [[band.children[0], 0, 1.1], [band.children[1], 0.15, 1.25], [band.children[3], 0.5, 1.7], [outerRing.children[0], 0.9, 2.1],
     [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.8, 2.8], [innerRing.children[1], 1.8, 2.8]]
-    .map(([o, a, b]) => ({ o, a, b, n: o.geometry.attributes.position.count, pair: o.isLineSegments }));
-  const castTo = p => castPlan.forEach(c => { const k = Math.min(1, Math.max(0, (p - c.a) / (c.b - c.a))), e = 1 - (1 - k) ** 3;
-    c.o.geometry.setDrawRange(0, c.pair ? 2 * Math.floor(c.n / 2 * e) : Math.floor(c.n * e)); });
+    .map(([o, a, b]) => ({ o, a, b, fat: o.isLineSegments2, n: o.isLineSegments2 ? o.geometry.attributes.instanceStart.count : o.geometry.attributes.position.count }));
+  // a white-hot spark rides the tip of each ring as it is drawn, like something tearing through
+  const heads = castPlan.filter(c => c.o.userData.r), hPos = new Float32Array(heads.length * 3), hLife = new Float32Array(heads.length);
+  const hGeo = new THREE.BufferGeometry(); hGeo.setAttribute("position", new THREE.BufferAttribute(hPos, 3));
+  hGeo.setAttribute("aLife", new THREE.BufferAttribute(hLife, 1)); hGeo.setAttribute("aSeed", new THREE.BufferAttribute(new Float32Array(heads.length).fill(1), 1));
+  const castTo = p => { castPlan.forEach(c => { const k = Math.min(1, Math.max(0, (p - c.a) / (c.b - c.a))), e = 1 - (1 - k) ** 3; c.e = e;
+    if (c.fat) c.o.geometry.instanceCount = Math.floor(c.n * e); else c.o.geometry.setDrawRange(0, Math.floor(c.n * e)); });
+    heads.forEach((c, i) => { const a = c.e * Math.PI * 2, r = c.o.userData.r; hPos.set([Math.cos(a) * r, 0.004, Math.sin(a) * r], i * 3); hLife[i] = c.e > 0 && c.e < 0.995 ? 0.5 : 0; });
+    hGeo.attributes.position.needsUpdate = hGeo.attributes.aLife.needsUpdate = true; };
   castTo(0);
-  let castT = -1;                                       // seconds since casting began; -1 until the page has loaded
+  let castT = -1;                                       // seconds since casting began; -1 until the page has loaded and the car is on its floor
   // motes: small white stars that float up off the circle, drift outwards, twinkle and fade
   const MOTES = 60, mPos = new Float32Array(MOTES * 3), mVel = new Float32Array(MOTES * 3), mLife = new Float32Array(MOTES), mSeed = new Float32Array(MOTES), mRate = new Float32Array(MOTES);
   for (let i = 0; i < MOTES; i++) mSeed[i] = Math.random();
@@ -484,16 +494,23 @@ export function buildVehicles(onlyF1 = false) {
         float a = min(1.0, (cross * 1.3 + exp(-dot(c, c) * 10.0)) * vA); if (a < 0.01) discard; gl_FragColor = vec4(uColor, a); }`,
   });
   const motes = new THREE.Points(mGeo, moteMat); motes.frustumCulled = false; magic.add(motes);
+  const headMat = moteMat.clone(); headMat.uniforms.uScale.value = 820;
+  const sparks = new THREE.Points(hGeo, headMat); sparks.frustumCulled = false; band.add(sparks);
   let mNext = 0, mAcc = 0;
   let spell = 1;
+  const hot = new THREE.Color(0xf2eeff), hotL = new THREE.Color(0x6a5cff);
   let smNext = 0, smAcc = 0, trailLen = 0, glow = 0;
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
   const f1Tick = (dt, motion, now, dark, ground = 1) => {   // ground: 1 when the car sits upright on the floor, 0 once it's taken apart or tipped
     const go = Math.min(1, motion / 1.5), t = now / 1000;
     wheelSpinners.forEach(w => { w.rotation.z -= (2.2 + motion * 26) * dt; });   // a steady roll at rest, faster with scroll speed
 
-    if (castT < 0 && !document.querySelector(".loader")) castT = 0;   // start casting once the loading screen has gone
-    if (castT >= 0 && castT < 3) { castT += dt; castTo(castT); }
+    // cast once the loading screen has gone and the floor is showing; undo it when the car is taken apart, so it recasts on the way back
+    if (castT < 0 && ground > 0.3 && !document.querySelector(".loader")) castT = 0;
+    else if (castT >= 0 && ground < 0.12) { castT = -1; castTo(0); }
+    if (castT >= 0 && castT < 4.4) { castT += dt; castTo(castT); }
+    // the rip: lines run thick, hot and flickering while they are drawn, then cool to a fine line
+    const rip = castT < 0 ? 0 : castT < 2.8 ? 1 : Math.max(0, 1 - (castT - 2.8) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
     // motes: a burst while the circle is cast, then a gentle, steady drift
     if (castT >= 0) mAcc += (castT < 2.8 ? 16 : 5) * dt;
     while (mAcc > 1) { mAcc -= 1;
@@ -509,8 +526,8 @@ export function buildVehicles(onlyF1 = false) {
       mPos[i * 3] += 0.02 * Math.sin(t * 1.3 + mSeed[i] * 20) * dt;
     }
     mGeo.attributes.position.needsUpdate = true; mGeo.attributes.aLife.needsUpdate = true;
-    moteMat.uniforms.uT.value = t; moteMat.uniforms.uA.value = ground; moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
-    if (moteMat.blending !== (dark ? THREE.CustomBlending : THREE.NormalBlending)) { moteMat.blending = dark ? THREE.CustomBlending : THREE.NormalBlending; moteMat.needsUpdate = true; }
+    moteMat.uniforms.uT.value = t; moteMat.uniforms.uA.value = ground; headMat.uniforms.uT.value = t; headMat.uniforms.uA.value = ground * flick; headMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6); moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
+    if (moteMat.blending !== (dark ? THREE.CustomBlending : THREE.NormalBlending)) { moteMat.blending = headMat.blending = dark ? THREE.CustomBlending : THREE.NormalBlending; headMat.needsUpdate = true; moteMat.needsUpdate = true; }
     // the circle dims a little while the page scrolls
     spell += (1 - 0.4 * go - spell) * (1 - Math.pow(0.03, dt));
     outerRing.rotation.y = t * 0.05; innerRing.rotation.y = -t * 0.09; band.rotation.y = -t * 0.02;
@@ -522,10 +539,10 @@ export function buildVehicles(onlyF1 = false) {
     const w = 0.6 + 0.9 * go;
     trails.forEach(tr => { const k = tr.userData.k; const g = tr.userData.ground ? ground : 1; tr.visible = trailLen > 0.03 && g > 0.05; tr.scale.set(Math.max(trailLen, 0.001) * (tr.userData.ground ? 0.55 * g : 1) * (1 + 0.08 * Math.sin(t * 2.1 + k * 1.9)), w, w); });
     magic.visible = ground > 0.01;
-    starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = spell * ground * (dark ? 0.35 : 0.45);
+    starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.5 * rip * flick)); chainMat.linewidth = (1.1 + 2.6 * rip * flick) * DPR;
     const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;
     if (starMat.blending !== mb) { starMat.blending = chainMat.blending = mb; starMat.needsUpdate = chainMat.needsUpdate = true; }
-    starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6);
+    starMat.uniforms.uColor.value.set(dark ? 0xffe9b0 : 0x1a3fd6); chainMat.color.set(dark ? 0xffe9b0 : 0x1a3fd6).lerp(dark ? hot : hotL, rip * 0.75);
 
     smMat.uniforms.uColor.value.set(dark ? 0xd9dce3 : 0x8a8f99);
     smAcc += (6 + 70 * go) * dt;
