@@ -19,17 +19,22 @@ const GROUPS = {
 function buildFlow(car, dark) {
   const X0 = -2.7, X1 = 2.7, NX = 108, dx = (X1 - X0) / NX, NZ = 36, ZM = 0.9, CELL = 0.02;
   const H = Array.from({ length: NZ + 1 }, () => new Float32Array(NX + 1)), W = new Float32Array(NX + 1);
+  // the rear wing is thin plates with air above, between and below them, so it goes into a fine occupancy grid
+  // instead of the solid height map
+  const NY = 70, DY = 0.02, wing = Array.from({ length: NZ + 1 }, () => Array.from({ length: NX + 1 }, () => new Uint8Array(NY)));
+  let inWing = false;
   const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
   const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], p = new THREE.Vector3();
   const m = new THREE.Matrix4(), inv = car.group.matrixWorld.clone().invert();
   const mark = ({ x, y, z }) => {
     const ix = Math.round((x - X0) / dx), iz = Math.round((z + ZM) / (2 * ZM) * NZ);
     if (ix < 0 || ix > NX) return;
-    if (iz >= 0 && iz <= NZ && y > H[iz][ix]) H[iz][ix] = y;
+    if (iz >= 0 && iz <= NZ) { if (!inWing) { if (y > H[iz][ix]) H[iz][ix] = y; } else { const iy = Math.floor(y / DY); if (iy >= 0 && iy < NY) wing[iz][ix][iy] = 1; } }
     if (y < 0.75 && Math.abs(z) > W[ix]) W[ix] = Math.abs(z);
   };
   car.group.traverse(o => {
     if (!o.isMesh || o.userData.decal || !shown(o)) return;
+    inWing = false; for (let q = o; q; q = q.parent) if (q.name === "rearWing") inWing = true;
     const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
     m.multiplyMatrices(inv, o.matrixWorld);
     for (let t = 0; t + 2 < n; t += 3) {
@@ -61,12 +66,32 @@ function buildFlow(car, dark) {
   // the body's path is pushed out by at least the clearance, never through it
   const soft = d => 0.08 * Math.log1p(Math.exp(d / 0.08));
   const CLEAR = 0.05;
+  // a line meeting the wing keeps the height of the nearest gap that stays clear along the whole wing (over the
+  // flap, through the slot, or under the main plane), easing in ahead and back out behind
+  const threadWing = (z, path, top) => {
+    const c = Math.round((z + ZM) / (2 * ZM) * NZ), cols = [c - 1, c, c + 1].filter(k => k >= 0 && k <= NZ);
+    const blocked = (i, y) => { for (let iy = Math.max(0, Math.floor((y - CLEAR) / DY)); iy <= Math.min(NY - 1, Math.floor((y + CLEAR) / DY)); iy++) for (const k of cols) if (wing[k][i][iy]) return true; return false; };
+    const run = []; for (let i = 0; i <= NX; i++) if (cols.some(k => wing[k][i].some(Boolean))) run.push(i);
+    if (!run.length) return path;
+    const free = y => run.every(i => !blocked(i, y) && y >= top[i] + CLEAR);
+    let best = null;
+    for (let d = 0; d < 1.2 && best === null; d += DY / 2) for (const y of [path[run[0]] - d, path[run[0]] + d]) if (best === null && y > 0 && free(y)) best = y;
+    if (best === null) return path;
+    const off = new Float32Array(NX + 1); for (const i of run) off[i] = best - path[i];
+    const up = off.some(o => o > 0), ease = 0.25 * dx;                           // spread the offset out as ramps
+    for (let pass = 0; pass < 2; pass++) for (let i = pass ? NX - 1 : 1; pass ? i >= 0 : i <= NX; i += pass ? -1 : 1) {
+      const n = off[pass ? i + 1 : i - 1];
+      off[i] = up ? Math.max(off[i], n - ease) : Math.min(off[i], n + ease);
+    }
+    return path.map((y, i) => y + off[i]);
+  };
   const plan = n => {
     const lines = [], nTop = Math.max(2, Math.round(n * 0.5)), nSide = Math.max(1, Math.round(n * 0.2)), nFree = Math.max(0, n - nTop - 2 * nSide);
-    const levels = [0.34, 0.62, 0.9, 0.48, 0.76];
+    const levels = [0.34, 0.62, 0.9, 0.48, 0.76, 0.55];
     for (let k = 0; k < nTop; k++) {             // over the body, kept between the wheels (inner faces at |z| 0.49)
       const z = nTop === 1 ? 0 : -0.32 + 0.64 * k / (nTop - 1), y0 = levels[k % levels.length], top = column(z);
-      lines.push(i => [X0 + i * dx, y0 + soft(top[i] + CLEAR - y0), z]);
+      const path = threadWing(z, Float32Array.from({ length: NX + 1 }, (_, i) => y0 + soft(top[i] + CLEAR - y0)), top);
+      lines.push(i => [X0 + i * dx, path[i], z]);
     }
     for (const s of [1, -1]) for (let k = 0; k < nSide; k++) {   // down the sides, bowing out round wheels and sidepods
       const y = 0.08 + 0.4 * (k + 0.5) / nSide, z0 = 0.62 + 0.22 * (k % 3);
