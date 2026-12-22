@@ -1,4 +1,4 @@
-/* Full-screen viewer for the exploded F1 car, opened from the anatomy section on Home. */
+/* Full-screen viewer for the F1 car, opened from the anatomy section on Home. */
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -13,6 +13,60 @@ const GROUPS = {
   frontWing: ["frontWing"], nose: ["nose"], halo: ["halo"], sidepods: ["sidepodL", "sidepodR"], tyres: ["wheelFL", "wheelFR", "wheelRL", "wheelRR"],
   rearWing: ["rearWing"], powerUnit: ["powerUnit"], floor: ["floor"], engineCover: ["engineCover"], chassis: ["chassis"], suspension: ["suspension"],
 };
+// airflow for the assembled car: the car's top height (per x and z) and half-width (per x) are binned from its
+// own vertices; each streamline follows that envelope, rising ahead of an obstacle and settling slowly behind it
+function buildFlow(car, dark) {
+  const X0 = -2.7, X1 = 2.7, NX = 108, dx = (X1 - X0) / NX, NZ = 36, ZM = 0.9;
+  const H = Array.from({ length: NZ + 1 }, () => new Float32Array(NX + 1)), W = new Float32Array(NX + 1);
+  const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  const v = new THREE.Vector3(), m = new THREE.Matrix4(), inv = car.group.matrixWorld.clone().invert();
+  car.group.traverse(o => {
+    if (!o.isMesh || o.userData.decal || !shown(o)) return;
+    const p = o.geometry.attributes.position; m.multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m);
+      const ix = Math.round((v.x - X0) / dx), iz = Math.round((v.z + ZM) / (2 * ZM) * NZ);
+      if (ix < 0 || ix > NX) continue;
+      if (iz >= 0 && iz <= NZ && v.y > H[iz][ix]) H[iz][ix] = v.y;
+      if (v.y < 0.75 && Math.abs(v.z) > W[ix]) W[ix] = Math.abs(v.z);
+    }
+  });
+  const envelope = (a, up = 0.9, down = 0.3) => {
+    for (let i = 1; i <= NX; i++) a[i] = Math.max(a[i], a[i - 1] - up * dx);       // flow travels towards -x: rise ahead
+    for (let i = NX - 1; i >= 0; i--) a[i] = Math.max(a[i], a[i + 1] - down * dx);  // and settle slowly in the wake
+    for (let pass = 0; pass < 3; pass++) {                                            // box blur: smooth, not bumpy
+      const c = a.slice(); for (let i = 0; i <= NX; i++) { let sum = 0, n = 0; for (let j = Math.max(0, i - 4); j <= Math.min(NX, i + 4); j++) { sum += c[j]; n++; } a[i] = Math.max(a[i] * 0.6, sum / n); }
+    }
+    return a;
+  };
+  const column = z => { const c = Math.round((z + ZM) / (2 * ZM) * NZ), a = new Float32Array(NX + 1);
+    for (let k = Math.max(0, c - 1); k <= Math.min(NZ, c + 1); k++) for (let i = 0; i <= NX; i++) a[i] = Math.max(a[i], H[k][i]);
+    return envelope(a); };
+  const side = envelope(W.slice(), 0.7, 0.25);
+  const lines = [];
+  for (const z of [-0.4, -0.2, 0, 0.2, 0.4]) { const top = column(z);
+    for (const lift of [0.05, 0.15]) lines.push(i => [X0 + i * dx, Math.max(0.2, top[i] + lift), z]); }
+  for (const s of [1, -1]) for (const y of [0.08, 0.24, 0.4]) for (const out of [0.06, 0.18])
+    lines.push(i => [X0 + i * dx, y, s * Math.max(0.74, side[i] + out)]);
+  for (const [y, z] of [[1.15, 0.3], [1.15, -0.3], [0.5, 1.25], [0.5, -1.25]]) lines.push(i => [X0 + i * dx, y, z]);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending,
+    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uColor: { value: new THREE.Color(dark ? 0x9fd4ff : 0x1a3fd6) } },
+    vertexShader: `varying float vU; void main(){ vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uT, uA; uniform vec3 uColor; varying float vU;
+      void main(){ float u = 1.0 - vU;
+        float dash = 0.25 + 0.75 * smoothstep(0.2, 0.5, fract(u * 14.0 - uT * 1.1));
+        float a = dash * smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.85, u) * uA * 0.55; if (a < 0.004) discard;
+        gl_FragColor = vec4(uColor, a); }`,
+  });
+  const group = new THREE.Group();
+  for (const f of lines) {
+    const pts = []; for (let i = NX; i >= 0; i -= 2) pts.push(new THREE.Vector3(...f(i)));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.0035, 5), mat));
+  }
+  return { group, mat };
+}
+
 const EXTRA = [
   ["nose", "Nose", "Crash structure, tested by the FIA before it may race"],
   ["chassis", "Monocoque", "Carbon-fibre survival cell around the driver"],
@@ -34,7 +88,7 @@ export function openInspector(parts, focusId, hooks = {}) {
       <p class="insp-hint">Scroll or pinch to zoom · drag to orbit · right-drag to pan</p>
     </aside>
     <button type="button" class="insp-close glass" aria-label="Close" data-cursor="Close">×</button>
-    <button type="button" class="insp-reset glass" data-cursor="Reset">Whole car</button>`;
+    <div class="insp-actions"><button type="button" class="insp-explode glass" aria-pressed="false" data-cursor="Explode">Explode view</button><button type="button" class="insp-reset glass" data-cursor="Reset">Whole car</button></div>`;
   document.body.appendChild(el);
   document.documentElement.classList.add("insp-open");
   hooks.onOpen?.();
@@ -56,10 +110,15 @@ export function openInspector(parts, focusId, hooks = {}) {
   const pmrem = new THREE.PMREMGenerator(renderer); const envRT = pmrem.fromScene(env, 0.04); scene.environment = envRT.texture;
   const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(4, 6, 8); scene.add(key);
 
-  // the car, exploded, with its own materials so parts can fade independently
+  // the car has its own materials so parts can fade independently
   const car = buildF1();
-  car.fx?.forEach(o => { o.visible = false; });   // no trails or tyre smoke while it stands in pieces
-  for (const k in car.apart) { const a = car.apart[k]; car.parts[k].position.x += a[0]; car.parts[k].position.y += a[1]; car.parts[k].position.z += a[2]; }
+  car.fx?.forEach(o => { o.visible = false; });
+  car.group.position.y = -0.4; car.group.updateMatrixWorld(true);
+  const flow = buildFlow(car, dark); scene.add(flow.group);
+  const home = {}; for (const k in car.apart) home[k] = car.parts[k].position.clone();
+  let ex = 0, exTarget = 0;
+  const explodeBtn = el.querySelector(".insp-explode");
+  explodeBtn.onclick = () => { exTarget = exTarget ? 0 : 1; explodeBtn.setAttribute("aria-pressed", exTarget === 1); explodeBtn.textContent = exTarget ? "Assemble" : "Explode view"; };
   car.group.traverse(o => { if (o.isMesh || o.isLineSegments) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
   scene.add(car.group);
   const grid = new THREE.GridHelper(8, 32, dark ? 0x3a4060 : 0xb8bbc2, dark ? 0x1a1e2e : 0xd8dade); grid.position.y = -1.05; scene.add(grid);
@@ -108,10 +167,17 @@ export function openInspector(parts, focusId, hooks = {}) {
     select(id && id !== selected ? id : null);
   });
 
-  let raf = 0;
+  let raf = 0, last = performance.now();
   const ease = t => 1 - Math.pow(1 - t, 3);
   const loop = now => {
     raf = requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    ex += (exTarget - ex) * (1 - Math.pow(0.004, dt));
+    const e = ex * ex * (3 - 2 * ex);
+    for (const k in car.apart) { const a = car.apart[k], h = home[k]; car.parts[k].position.set(h.x + a[0] * e, h.y + a[1] * e, h.z + a[2] * e); }
+    flow.group.visible = ex < 0.98;
+    flow.mat.uniforms.uA.value = (1 - e) * (1 - e) * (selected ? 0.35 : 1);
+    flow.mat.uniforms.uT.value = now / 1000;
     if (fly) { const k = Math.min(1, (now - fly.t0) / 900), e = ease(k);
       controls.target.lerpVectors(fly.fromT, fly.toT, e); camera.position.lerpVectors(fly.fromP, fly.toP, e); if (k >= 1) fly = null; }
     controls.update();
@@ -119,6 +185,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     const t = now / 1000;
     car.group.position.set(0.0025 * Math.sin(t * 61), -0.4 + 0.003 * Math.sin(t * 47 + 1.3), 0.002 * Math.sin(t * 53 + 0.7));
     car.group.rotation.x = 0.0015 * Math.sin(t * 39);
+    flow.group.position.copy(car.group.position);
     car.tick?.(1 / 60, 0, now, dark);
     renderer.render(scene, camera);
   };
@@ -129,6 +196,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   const close = () => {
     cancelAnimationFrame(raf); removeEventListener("resize", resize); removeEventListener("keydown", onKey);
     controls.dispose(); envRT.dispose(); pmrem.dispose();
+    flow.group.children.forEach(m => m.geometry.dispose()); flow.mat.dispose();
     car.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
     renderer.dispose(); renderer.forceContextLoss?.();
     el.classList.remove("on"); document.documentElement.classList.remove("insp-open");

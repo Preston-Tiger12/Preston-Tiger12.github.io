@@ -434,10 +434,10 @@ export function buildVehicles() {
     while (smAcc > 1) { smAcc -= 1;
       const i = smNext, side = i % 2 ? 1 : -1, r = Math.random; smNext = (smNext + 1) % SMOKE;
       smPos[i * 3] = REAR_X - 0.16 - 0.06 * r(); smPos[i * 3 + 1] = 0.03 + 0.03 * r(); smPos[i * 3 + 2] = side * (TRACK + 0.1 * (r() - 0.5));
-      smVel[i * 3] = -(0.25 + 1.1 * go) * (0.7 + 0.6 * r()); smVel[i * 3 + 1] = 0.12 + 0.25 * r(); smVel[i * 3 + 2] = side * (0.05 + 0.2 * r());
-      smLife[i] = 1; smStr[i] = 0.35 + 0.55 * go; smRate[i] = 1 / (1.8 - 0.6 * go);
+      smVel[i * 3] = -(0.25 + 2.4 * go) * (0.7 + 0.6 * r()); smVel[i * 3 + 1] = 0.12 + 0.25 * r(); smVel[i * 3 + 2] = side * (0.05 + 0.2 * r());
+      smLife[i] = 1; smStr[i] = 0.35 + 0.55 * go; smRate[i] = 1 / (1.6 + 1.6 * go);
     }
-    const drag = Math.pow(0.35, dt);
+    const drag = Math.pow(0.35 + 0.25 * go, dt);
     for (let i = 0; i < SMOKE; i++) if (smLife[i] > 0) {
       smLife[i] = Math.max(0, smLife[i] - dt * smRate[i]);
       const j = i * 3, q = smSeed[i] * 20;
