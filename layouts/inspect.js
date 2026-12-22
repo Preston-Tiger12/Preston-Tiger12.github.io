@@ -254,15 +254,19 @@ export function openInspector(parts, focusId, hooks = {}) {
   requestAnimationFrame(() => el.classList.add("on"));
   if (focusId) setTimeout(() => select(focusId), 350);
 
+  let closing = false;
   const close = () => {
+    if (closing) return; closing = true;
     cancelAnimationFrame(raf); removeEventListener("resize", resize); removeEventListener("keydown", onKey);
-    controls.dispose(); envRT.dispose(); pmrem.dispose();
-    flow.group.children.forEach(m => m.geometry.dispose()); flow.mat.dispose();
-    car.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
-    renderer.dispose(); renderer.forceContextLoss?.();
-    el.classList.remove("on"); document.documentElement.classList.remove("insp-open");
-    setTimeout(() => el.remove(), 350);
+    el.classList.remove("on"); el.classList.add("closing"); document.documentElement.classList.remove("insp-open");
     hooks.onClose?.();
+    // free the GPU only once the overlay has faded: a canvas whose context is dropped paints white
+    setTimeout(() => {
+      controls.dispose(); envRT.dispose(); pmrem.dispose();
+      flow.group.children.forEach(m => m.geometry.dispose()); flow.mat.dispose();
+      car.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
+      el.remove(); renderer.dispose(); renderer.forceContextLoss?.();
+    }, 380);
   };
   const onKey = e => { if (e.key === "Escape") close(); };
   addEventListener("keydown", onKey);
