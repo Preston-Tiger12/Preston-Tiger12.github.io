@@ -522,7 +522,7 @@ export function buildVehicles(onlyF1 = false) {
     // cast once the loading screen has gone and the floor is showing; undo it when the car is taken apart, so it recasts on the way back
     if (castT < 0 && ground > 0.3 && !document.querySelector(".loader")) castT = 0;
     else if (castT >= 0 && ground < 0.12) { castT = -1; castTo(0); }
-    if (castT >= 0 && castT < 4.4) { castT += dt; castTo(castT); }
+    if (castT >= 0 && castT < 4.4) { castT += dt * 0.6; castTo(castT); }   // 0.6: the whole cast takes about 4.7 s
     // the rip: the whole circle runs a little hot while it is cast, then cools to a fine line
     const rip = castT < 0 ? 0 : castT < 2.8 ? 1 : Math.max(0, 1 - (castT - 2.8) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
     // motes: a burst while the circle is cast, then a gentle, steady drift
