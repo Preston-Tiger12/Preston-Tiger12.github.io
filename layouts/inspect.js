@@ -26,6 +26,7 @@ function buildFlow(car, dark) {
   const NY = 70, DY = 0.02, wing = Array.from({ length: NZ + 1 }, () => Array.from({ length: NX + 1 }, () => new Uint8Array(NY)));
   let inWing = false;
   const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  const spellOf = o => { for (let q = o; q; q = q.parent) if (q === car.magic) return true; return false; };   // the magic circle isn't bodywork
   const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], p = new THREE.Vector3();
   const m = new THREE.Matrix4(), inv = car.group.matrixWorld.clone().invert();
   const mark = ({ x, y, z }) => {
@@ -35,7 +36,7 @@ function buildFlow(car, dark) {
     if (y < 0.75 && Math.abs(z) > W[ix]) W[ix] = Math.abs(z);
   };
   car.group.traverse(o => {
-    if (!o.isMesh || o.userData.decal || !shown(o)) return;
+    if (!o.isMesh || o.userData.decal || !shown(o) || spellOf(o)) return;
     inWing = false; for (let q = o; q; q = q.parent) if (q.name === "rearWing") inWing = true;
     const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
     m.multiplyMatrices(inv, o.matrixWorld);
