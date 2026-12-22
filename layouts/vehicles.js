@@ -92,7 +92,7 @@ function tyreGeo(R, w) {
 }
 
 export function buildVehicles() {
-  const livery = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const livery = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });   // the lofts are wound inside out: without this only their far inner walls draw, and the body reads hollow
   const paint = new THREE.MeshPhysicalMaterial({ color: 0x2350f0, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
   const goldPaint = new THREE.MeshPhysicalMaterial({ color: GOLD, metalness: 0.5, roughness: 0.3, clearcoat: 1 });
   const carbonTex = canvasTex(128, 128, (g, W, H) => { g.fillStyle = "#16171b"; g.fillRect(0, 0, W, H);
@@ -110,7 +110,7 @@ export function buildVehicles() {
   const white = new THREE.MeshPhysicalMaterial({ color: 0xf4f4f1, roughness: 0.25, clearcoat: 1 });
 
   // two-tone F1 livery: blue on top (McLaren's papaya), anthracite below, a gold pinstripe between
-  const f1Colour = (x, up) => (Math.abs(up + 0.5) < 0.06 ? cGold : up > -0.5 ? cBlue : cDark);
+  const f1Colour = (x, up) => (Math.abs(up + 0.12) < 0.045 ? cGold : up > -0.12 ? cBlue : cDark);   // stripe just below the waist, now the outside of the body shows
 
   // ======================= F1 car: the original site car, fused with Pres's Anatomy MCL38 =======================
   // The original car's body (nose, tub, cover, sidepods, wings, wheels) is the base. The Anatomy figure's more
@@ -207,13 +207,13 @@ export function buildVehicles() {
   C.nose.add(new THREE.Mesh(loft([
     { x: 1.74, y: 0.15, w: 0.045, h: 0.035 }, { x: 1.45, y: 0.18, w: 0.08, h: 0.07 }, { x: 1.1, y: 0.22, w: 0.12, h: 0.12 },
     { x: 0.75, y: 0.245, w: 0.16, h: 0.16, p: 2.8 }, { x: 0.5, y: 0.26, w: 0.19, h: 0.18, p: 3 },
-  ], { color: f1Colour }), livery));
+  ], { color: f1Colour, n: 120 }), livery));
   C.chassis = grp("chassis", f1);
   C.chassis.add(new THREE.Mesh(loft([
     { x: 0.5, y: 0.26, w: 0.19, h: 0.18, p: 3 }, { x: 0.3, y: 0.28, w: 0.23, h: 0.19, p: 3.2 }, { x: 0.05, y: 0.3, w: 0.26, h: 0.19, p: 3.5 },
     { x: -0.3, y: 0.31, w: 0.25, h: 0.17, p: 3.5 }, { x: -0.75, y: 0.29, w: 0.2, h: 0.15, p: 3 }, { x: -1.15, y: 0.27, w: 0.13, h: 0.11 },
     { x: -1.45, y: 0.25, w: 0.07, h: 0.07 }, { x: -1.62, y: 0.24, w: 0.03, h: 0.035 },
-  ], { color: f1Colour }), livery));
+  ], { color: f1Colour, n: 120 }), livery));
   const tub = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), anthracite); tub.scale.set(0.24, 0.05, 0.13); tub.position.set(0.22, 0.465, 0); C.chassis.add(tub);
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 16), goldPaint); helmet.position.set(0.14, 0.52, 0); C.chassis.add(helmet);
   const visor = new THREE.Mesh(new THREE.SphereGeometry(0.077, 24, 16, -0.7, 1.4, 1.25, 0.45), glass); visor.position.copy(helmet.position); visor.rotation.y = Math.PI / 2; C.chassis.add(visor);
@@ -222,7 +222,7 @@ export function buildVehicles() {
   C.engineCover.add(new THREE.Mesh(loft([
     { x: 0.13, y: 0.52, w: 0.07, h: 0.06, p: 3 }, { x: -0.1, y: 0.51, w: 0.09, h: 0.09 }, { x: -0.45, y: 0.46, w: 0.08, h: 0.08 },
     { x: -0.9, y: 0.4, w: 0.05, h: 0.05 }, { x: -1.35, y: 0.33, w: 0.02, h: 0.03 },
-  ], { color: f1Colour }), livery));
+  ], { color: f1Colour, n: 120 }), livery));
   addm(C.engineCover, put(new THREE.Mesh(new THREE.CircleGeometry(0.055, 24), dark), 0.131, 0.52, 0)).rotation.y = Math.PI / 2;
   C.engineCover.add(new THREE.Mesh(fin([[-0.3, 0.58], [-1.4, 0.36], [-1.4, 0.52], [-0.38, 0.64]], 0.01), paint));
   C.engineCover.add(new THREE.Mesh(fin([[-0.38, 0.64], [-1.4, 0.52], [-1.4, 0.535], [-0.38, 0.655]], 0.012), goldPaint));
@@ -233,7 +233,7 @@ export function buildVehicles() {
       { x: 0.44, y: 0.27, z: s * 0.3, w: 0.07, h: 0.075, p: 4 }, { x: 0.3, y: 0.26, z: s * 0.36, w: 0.11, h: 0.105, p: 3.5 },
       { x: 0.0, y: 0.25, z: s * 0.38, w: 0.12, h: 0.12, p: 3, b: 0.7 }, { x: -0.4, y: 0.22, z: s * 0.33, w: 0.1, h: 0.1, b: 0.55 },
       { x: -0.8, y: 0.18, z: s * 0.24, w: 0.07, h: 0.07, b: 0.6 }, { x: -1.1, y: 0.15, z: s * 0.16, w: 0.03, h: 0.04 },
-    ], { color: f1Colour }), livery));
+    ], { color: f1Colour, n: 120 }), livery));
     addm(C[k], put(new THREE.Mesh(new THREE.CircleGeometry(1, 24), dark), 0.442, 0.27, s * 0.3)).rotation.y = Math.PI / 2;
     C[k].children[1].scale.set(0.068, 0.07, 1);
   }
