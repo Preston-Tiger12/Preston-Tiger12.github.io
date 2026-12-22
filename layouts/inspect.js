@@ -13,42 +13,60 @@ const GROUPS = {
   frontWing: ["frontWing"], nose: ["nose"], halo: ["halo"], sidepods: ["sidepodL", "sidepodR"], tyres: ["wheelFL", "wheelFR", "wheelRL", "wheelRR"],
   rearWing: ["rearWing"], powerUnit: ["powerUnit"], floor: ["floor"], engineCover: ["engineCover"], chassis: ["chassis"], suspension: ["suspension"],
 };
-// airflow for the assembled car: the car's top height (per x and z) and half-width (per x) are binned from its
-// own vertices; each streamline follows that envelope, rising ahead of an obstacle and settling slowly behind it
+// airflow for the assembled car: every face of the car is sampled into a top-height map (per x and z) and a
+// half-width profile (per x); each streamline rides that envelope, rising ahead of an obstacle and settling
+// slowly behind it, and the envelope is only ever smoothed upwards, so no line can cut into the body
 function buildFlow(car, dark) {
-  const X0 = -2.7, X1 = 2.7, NX = 108, dx = (X1 - X0) / NX, NZ = 36, ZM = 0.9;
+  const X0 = -2.7, X1 = 2.7, NX = 108, dx = (X1 - X0) / NX, NZ = 36, ZM = 0.9, CELL = 0.02;
   const H = Array.from({ length: NZ + 1 }, () => new Float32Array(NX + 1)), W = new Float32Array(NX + 1);
   const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
-  const v = new THREE.Vector3(), m = new THREE.Matrix4(), inv = car.group.matrixWorld.clone().invert();
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], p = new THREE.Vector3();
+  const m = new THREE.Matrix4(), inv = car.group.matrixWorld.clone().invert();
+  const mark = ({ x, y, z }) => {
+    const ix = Math.round((x - X0) / dx), iz = Math.round((z + ZM) / (2 * ZM) * NZ);
+    if (ix < 0 || ix > NX) return;
+    if (iz >= 0 && iz <= NZ && y > H[iz][ix]) H[iz][ix] = y;
+    if (y < 0.75 && Math.abs(z) > W[ix]) W[ix] = Math.abs(z);
+  };
   car.group.traverse(o => {
     if (!o.isMesh || o.userData.decal || !shown(o)) return;
-    const p = o.geometry.attributes.position; m.multiplyMatrices(inv, o.matrixWorld);
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m);
-      const ix = Math.round((v.x - X0) / dx), iz = Math.round((v.z + ZM) / (2 * ZM) * NZ);
-      if (ix < 0 || ix > NX) continue;
-      if (iz >= 0 && iz <= NZ && v.y > H[iz][ix]) H[iz][ix] = v.y;
-      if (v.y < 0.75 && Math.abs(v.z) > W[ix]) W[ix] = Math.abs(v.z);
+    const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
+    m.multiplyMatrices(inv, o.matrixWorld);
+    for (let t = 0; t + 2 < n; t += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(m);
+      const s = Math.min(150, Math.ceil(Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])) / CELL));
+      for (let i = 0; i <= s; i++) for (let j = 0; j <= s - i; j++)
+        mark(p.copy(v[0]).multiplyScalar(1 - (i + j) / s).addScaledVector(v[1], i / s).addScaledVector(v[2], j / s));
     }
   });
   const envelope = (a, up = 0.9, down = 0.3) => {
     for (let i = 1; i <= NX; i++) a[i] = Math.max(a[i], a[i - 1] - up * dx);       // flow travels towards -x: rise ahead
     for (let i = NX - 1; i >= 0; i--) a[i] = Math.max(a[i], a[i + 1] - down * dx);  // and settle slowly in the wake
-    for (let pass = 0; pass < 3; pass++) {                                            // box blur: smooth, not bumpy
-      const c = a.slice(); for (let i = 0; i <= NX; i++) { let sum = 0, n = 0; for (let j = Math.max(0, i - 4); j <= Math.min(NX, i + 4); j++) { sum += c[j]; n++; } a[i] = Math.max(a[i] * 0.6, sum / n); }
+    for (let pass = 0; pass < 3; pass++) {                                            // smooth, but never below the surface
+      const c = a.slice();
+      for (let i = 0; i <= NX; i++) { let sum = 0, k = 0; for (let j = Math.max(0, i - 4); j <= Math.min(NX, i + 4); j++) { sum += c[j]; k++; } a[i] = Math.max(c[i], sum / k); }
     }
     return a;
   };
-  const column = z => { const c = Math.round((z + ZM) / (2 * ZM) * NZ), a = new Float32Array(NX + 1);
-    for (let k = Math.max(0, c - 1); k <= Math.min(NZ, c + 1); k++) for (let i = 0; i <= NX; i++) a[i] = Math.max(a[i], H[k][i]);
-    return envelope(a); };
+  const tops = new Map(), column = z => {
+    const c = Math.round((z + ZM) / (2 * ZM) * NZ);
+    if (!tops.has(c)) { const a = new Float32Array(NX + 1);
+      for (let k = Math.max(0, c - 1); k <= Math.min(NZ, c + 1); k++) for (let i = 0; i <= NX; i++) a[i] = Math.max(a[i], H[k][i]);
+      tops.set(c, envelope(a)); }
+    return tops.get(c);
+  };
   const side = envelope(W.slice(), 0.7, 0.25);
-  const lines = [];
-  for (const z of [-0.4, -0.2, 0, 0.2, 0.4]) { const top = column(z);
-    for (const lift of [0.05, 0.15]) lines.push(i => [X0 + i * dx, Math.max(0.2, top[i] + lift), z]); }
-  for (const s of [1, -1]) for (const y of [0.08, 0.24, 0.4]) for (const out of [0.06, 0.18])
-    lines.push(i => [X0 + i * dx, y, s * Math.max(0.74, side[i] + out)]);
-  for (const [y, z] of [[1.15, 0.3], [1.15, -0.3], [0.5, 1.25], [0.5, -1.25]]) lines.push(i => [X0 + i * dx, y, z]);
+  // n streamlines: about half over the top, most of the rest down the sides, a few in the free stream around it
+  const plan = n => {
+    const lines = [], nTop = Math.max(2, Math.round(n * 0.5)), nSide = Math.max(1, Math.round(n * 0.2)), nFree = Math.max(0, n - nTop - 2 * nSide);
+    for (let k = 0; k < nTop; k++) { const z = -0.45 + 0.9 * (k + 0.5) / nTop, top = column(z), lift = k % 2 ? 0.15 : 0.05;
+      lines.push(i => [X0 + i * dx, Math.max(0.2, top[i] + lift), z]); }
+    for (const s of [1, -1]) for (let k = 0; k < nSide; k++) { const y = 0.06 + 0.44 * (k + 0.5) / nSide, out = k % 2 ? 0.18 : 0.06;
+      lines.push(i => [X0 + i * dx, y, s * Math.max(0.74, side[i] + out)]); }
+    for (let k = 0; k < nFree; k++) { const [y, z] = k % 2 ? [0.5, (k % 4 === 1 ? 1 : -1) * 1.25] : [1.15, (k % 4 === 0 ? 1 : -1) * 0.3];
+      lines.push(i => [X0 + i * dx, y, z]); }
+    return lines;
+  };
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: { uT: { value: 0 }, uA: { value: 1 }, uColor: { value: new THREE.Color(dark ? 0x9fd4ff : 0x1a3fd6) } },
@@ -60,11 +78,14 @@ function buildFlow(car, dark) {
         gl_FragColor = vec4(uColor, a); }`,
   });
   const group = new THREE.Group();
-  for (const f of lines) {
-    const pts = []; for (let i = NX; i >= 0; i -= 2) pts.push(new THREE.Vector3(...f(i)));
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.0035, 5), mat));
-  }
-  return { group, mat };
+  const setCount = n => {
+    group.children.forEach(c => c.geometry.dispose()); group.clear();
+    for (const f of plan(n)) {
+      const pts = []; for (let i = NX; i >= 0; i -= 2) pts.push(new THREE.Vector3(...f(i)));
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.0035, 5), mat));
+    }
+  };
+  return { group, mat, setCount };
 }
 
 const EXTRA = [
@@ -88,7 +109,7 @@ export function openInspector(parts, focusId, hooks = {}) {
       <p class="insp-hint">Scroll or pinch to zoom · drag to orbit · right-drag to pan</p>
     </aside>
     <button type="button" class="insp-close glass" aria-label="Close" data-cursor="Close">×</button>
-    <div class="insp-actions"><button type="button" class="insp-explode glass" aria-pressed="false" data-cursor="Explode">Explode view</button><button type="button" class="insp-reset glass" data-cursor="Reset">Whole car</button></div>`;
+    <div class="insp-actions"><div class="insp-flow glass"><button type="button" class="insp-flow-btn" aria-pressed="true" data-cursor="Airflow">Airflow on</button><label>Lines <input type="range" min="4" max="40" step="2" value="12" aria-label="Number of airflow lines"></label></div><button type="button" class="insp-explode glass" aria-pressed="false" data-cursor="Explode">Explode view</button><button type="button" class="insp-reset glass" data-cursor="Reset">Whole car</button></div>`;
   document.body.appendChild(el);
   document.documentElement.classList.add("insp-open");
   hooks.onOpen?.();
@@ -115,6 +136,11 @@ export function openInspector(parts, focusId, hooks = {}) {
   car.fx?.forEach(o => { o.visible = false; });
   car.group.position.y = -0.4; car.group.updateMatrixWorld(true);
   const flow = buildFlow(car, dark); scene.add(flow.group);
+  let flowOn = true;
+  const lines = el.querySelector(".insp-flow input"), flowBtn = el.querySelector(".insp-flow-btn");
+  flow.setCount(+lines.value);
+  lines.oninput = () => flow.setCount(+lines.value);
+  flowBtn.onclick = () => { flowOn = !flowOn; flowBtn.setAttribute("aria-pressed", flowOn); flowBtn.textContent = flowOn ? "Airflow on" : "Airflow off"; lines.disabled = !flowOn; };
   const home = {}; for (const k in car.apart) home[k] = car.parts[k].position.clone();
   let ex = 0, exTarget = 0;
   const explodeBtn = el.querySelector(".insp-explode");
@@ -176,7 +202,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     ex += (exTarget - ex) * (1 - Math.pow(0.004, dt));
     const e = ex * ex * (3 - 2 * ex);
     for (const k in car.apart) { const a = car.apart[k], h = home[k]; car.parts[k].position.set(h.x + a[0] * e, h.y + a[1] * e, h.z + a[2] * e); }
-    flow.group.visible = ex < 0.98;
+    flow.group.visible = flowOn && ex < 0.98;
     flow.mat.uniforms.uA.value = (1 - e) * (1 - e) * (selected ? 0.35 : 1);
     flow.mat.uniforms.uT.value = now / 1000;
     if (fly) { const k = Math.min(1, (now - fly.t0) / 900), e = ease(k);

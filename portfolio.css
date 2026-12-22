@@ -251,6 +251,13 @@ html.insp-open .top{opacity:0;pointer-events:none}
 .insp-actions{position:absolute;right:24px;bottom:24px;display:flex;gap:10px}
 .insp-actions button{padding:12px 16px;font:500 12px/1 var(--text);letter-spacing:.06em;text-transform:uppercase}
 .insp-explode[aria-pressed="true"]{background:var(--blue);color:#fff;border-color:transparent}
+.insp-actions{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 48px)}
+.insp-flow{display:flex;align-items:center;gap:14px;padding:0 6px 0 0;font:500 12px/1 var(--text);letter-spacing:.06em;text-transform:uppercase}
+.insp-flow label{display:flex;align-items:center;gap:8px}
+.insp-flow input{width:110px;accent-color:var(--blue)}
+.insp-flow input:disabled{opacity:.4}
+.insp-actions .insp-flow-btn{border:0;background:none;color:inherit;padding:12px 4px 12px 16px}
+.insp-flow-btn[aria-pressed="false"]{opacity:.55}
 .hx-inspect{display:inline-flex;align-items:center;gap:10px;padding:12px 16px;font:500 12px/1 var(--text);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);pointer-events:auto}
 .hx-inspect i{width:14px;height:14px;border:1.5px solid currentColor;border-radius:50%;position:relative}
 .hx-inspect i::after{content:"";position:absolute;width:6px;height:1.5px;background:currentColor;right:-5px;bottom:-2px;transform:rotate(45deg)}
