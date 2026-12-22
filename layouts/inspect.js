@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildF1 } from "./vehicles.js";
+import { FACTS } from "./mcl38.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
@@ -17,10 +18,10 @@ const GROUPS = {
   rearWing: ["rearWing"], powerUnit: ["powerUnit"], floor: ["floor"], engineCover: ["engineCover"], chassis: ["chassis"], suspension: ["suspension"],
 };
 const EXTRA = [
-  ["nose", "Nose", "Crash structure: absorbs a frontal impact"],
-  ["chassis", "Survival cell", "Carbon monocoque around the driver"],
+  ["nose", "Nose", "Crash structure, tested by the FIA before it may race"],
+  ["chassis", "Monocoque", "Carbon-fibre survival cell around the driver"],
   ["engineCover", "Engine cover", "Airbox on top feeds the engine"],
-  ["suspension", "Suspension", "Wishbones and pushrods, all carbon"],
+  ["suspension", "Suspension", "Pull-rods at the front, push-rods at the rear"],
 ];
 
 export function openInspector(parts, focusId, hooks = {}) {
@@ -91,7 +92,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     el.querySelectorAll(".insp-list button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === selected));
     setFade(selected);
     const info = list.find(p => p[0] === selected);
-    card.innerHTML = info ? `<h3>${esc(info[1])}</h3><p>${esc(info[2])}</p>` : "";
+    card.innerHTML = info ? `<h3>${esc(info[1])}</h3><p>${esc(info[2])}</p>${(FACTS[selected] || []).slice(0, 3).map(f => `<p class="insp-fact">${esc(f)}</p>`).join("")}` : "";
     const b = new THREE.Box3();
     if (selected) GROUPS[selected].forEach(n => b.expandByObject(car.parts[n])); else b.setFromObject(car.group);
     const c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() * 0.5;

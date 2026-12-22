@@ -118,7 +118,25 @@ export function buildVehicles() {
   const C = {};
   const S = 0.0065, OX = -0.065;                       // 360 cm wheelbase -> 2.34 units, centred where the old car sat
   const toSite = (x, y, z) => [x * S + OX, z * S, -y * S];
-  const PAINT = { blue: paint, gold: goldPaint, carbon: anthracite, rubber, compound: goldPaint, "": steel };
+  // look: the old car's materials (clearcoat livery, carbon weave, gold rims, titanium), on Pres's geometry
+  const ds = m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };   // the figure's shells are open in places
+  const M = { livery: ds(livery), carbon: ds(carbon), dark: ds(anthracite), rubber: ds(rubber), rim: ds(rim), gold: ds(goldPaint),
+    titanium: ds(titanium), steel: ds(steel), chrome: ds(chrome),
+    light: new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 1.6, side: THREE.DoubleSide }) };
+  const METAL = [[/^(crankcase|bank|plenum)/, "steel"], [/^(cam-cover|gearbox|intake)/, "carbon"], [/^coil/, "gold"], [/^(turbine|exhaust|tailpipe)/, "titanium"],
+    [/^(compressor|mgu)/, "chrome"], [/^hv-cable/, "gold"], [/^rain-light/, "light"], [/^disc/, "dark"], [/^caliper-bracket/, "steel"],
+    [/^caliper/, "gold"], [/^nut/, "rim"], [/^spar/, "carbon"], [/^(upright|hub|joint|bracket|rod-end)/, "steel"]];
+  const matKey = (p, n) => {
+    if (p.paint === "blue") return "livery";
+    if (p.paint === "carbon") return "carbon";
+    if (p.paint === "rubber") return "rubber";
+    if (p.paint === "compound") return "gold";
+    if (p.paint === "gold") return p.piece === "tyres" ? "rim" : "gold";
+    for (const [re, k] of METAL) if (re.test(n)) return k;
+    return "steel";
+  };
+  // two-tone livery like the old car: blue above, anthracite below, a thin gold pinstripe between (heights in cm)
+  const STRIPE = [23, 25.5];
   const groupOf = p => {
     const n = p.name.split(".").slice(1).join(".");
     const corner = (n.match(/-(FR|FL|RR|RL)(#|$)/) || [])[1];
@@ -128,43 +146,66 @@ export function buildVehicles() {
     if (p.piece === "rwing") return "rearWing";
     if (p.piece === "pu") return "powerUnit";
     if (p.piece === "halo") return "halo";
-    if (p.piece === "floor") return "floor";
+    if (p.piece === "floor") return "skip";
     if (p.piece === "sidepods") return n.startsWith("cover") ? "engineCover" : null;   // pods split by side below
     return "chassis";
   };
-  const buckets = {};                                   // group -> paint -> { pos, nor }
-  for (const p of meshParts(MCL38, { around: 24, tyreAround: 40 })) {
-    if (!p.pos.length) continue;
-    const add = (g, i) => {
-      const k = (buckets[g] ||= {})[p.paint] ||= { pos: [], nor: [] };
-      for (let v = 0; v < 3; v++) { const j = i + v * 3;
-        k.pos.push(...toSite(p.pos[j], p.pos[j + 1], p.pos[j + 2]));
-        k.nor.push(p.nor[j], p.nor[j + 2], -p.nor[j + 1]); }
-    };
-    const g = groupOf(p);
-    for (let i = 0; i < p.pos.length; i += 9) {
-      const side = (p.pos[i + 1] + p.pos[i + 4] + p.pos[i + 7]) / 3;
-      add(g || (side < 0 ? "sidepodL" : "sidepodR"), i);
+  const buckets = {};                                   // group -> material -> { pos, nor, col }
+  for (const p of meshParts(MCL38, { around: 32, tyreAround: 56, BR: 10, BC: 18 })) {
+    if (!p.pos.length || groupOf(p) === "skip") continue;
+    const n = p.name.split(".").slice(1).join(".").replace(/#\d+$/, "");
+    const mk = matKey(p, n), g0 = groupOf(p), P = p.pos, N = p.nor;
+    for (let i = 0; i < P.length; i += 9) {
+      const side = (P[i + 1] + P[i + 4] + P[i + 7]) / 3;
+      const g = g0 || (side < 0 ? "sidepodL" : "sidepodR");
+      const k = (buckets[g] ||= {})[mk] ||= { pos: [], nor: [], col: [] };
+      // the figure's triangles do not all wind the same way: make each one face along its own normal
+      const ex = [P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]], ey = [P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]];
+      const fx = ex[1] * ey[2] - ex[2] * ey[1], fy = ex[2] * ey[0] - ex[0] * ey[2], fz = ex[0] * ey[1] - ex[1] * ey[0];
+      const order = fx * (N[i] + N[i + 3] + N[i + 6]) + fy * (N[i + 1] + N[i + 4] + N[i + 7]) + fz * (N[i + 2] + N[i + 5] + N[i + 8]) < 0 ? [0, 2, 1] : [0, 1, 2];
+      for (const v of order) { const j = i + v * 3;
+        k.pos.push(...toSite(P[j], P[j + 1], P[j + 2]));
+        k.nor.push(N[j], N[j + 2], -N[j + 1]);
+        const z = P[j + 2], c = z > STRIPE[1] ? cBlue : z > STRIPE[0] ? cGold : cDark;
+        k.col.push(c.r, c.g, c.b); }
     }
   }
-  const WHEEL = {};
-  for (const [g, byPaint] of Object.entries(buckets)) {
+  const WHEEL = {}, BOX = {};
+  for (const [g, byMat] of Object.entries(buckets)) {
     C[g] = grp(g, f1);
-    let holder = C[g], centre = [0, 0, 0];
+    let holder = C[g];
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (const k of Object.values(byMat)) for (let i = 0; i < k.pos.length; i += 3) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], k.pos[i + a]); hi[a] = Math.max(hi[a], k.pos[i + a]); }
+    BOX[g] = { lo, hi };
+    let centre = [0, 0, 0];
     if (g.startsWith("wheel")) {                        // spin about the wheel's own axle
-      let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-      for (const k of Object.values(byPaint)) for (let i = 0; i < k.pos.length; i += 3) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], k.pos[i + a]); hi[a] = Math.max(hi[a], k.pos[i + a]); }
       centre = lo.map((v, a) => (v + hi[a]) / 2); WHEEL[g] = centre;
       holder = new THREE.Group(); holder.position.set(...centre); C[g].add(holder);
     }
-    for (const [paintKey, k] of Object.entries(byPaint)) {
+    for (const [mk, k] of Object.entries(byMat)) {
       const geo = new THREE.BufferGeometry();
       const pos = new Float32Array(k.pos); for (let i = 0; i < pos.length; i += 3) { pos[i] -= centre[0]; pos[i + 1] -= centre[1]; pos[i + 2] -= centre[2]; }
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(k.nor), 3));
-      holder.add(new THREE.Mesh(geo, PAINT[paintKey] || steel));
+      if (mk === "livery") geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(k.col), 3));
+      if (mk === "carbon") {                            // box-projected UVs so the old car's weave texture tiles across every face
+        const uv = new Float32Array(pos.length / 3 * 2), nr = k.nor;
+        for (let v = 0, i = 0; i < k.pos.length; i += 3, v += 2) {
+          const ax = Math.abs(nr[i]), ay = Math.abs(nr[i + 1]), az = Math.abs(nr[i + 2]);
+          const [u, w] = ax > ay && ax > az ? [k.pos[i + 2], k.pos[i + 1]] : ay > az ? [k.pos[i], k.pos[i + 2]] : [k.pos[i], k.pos[i + 1]];
+          uv[v] = u * 0.9; uv[v + 1] = w * 0.9;
+        }
+        geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      }
+      holder.add(new THREE.Mesh(geo, M[mk]));
     }
   }
+  // floor: kept from the old car (plate plus side fences), stretched to this car's length
+  C.floor = grp("floor", f1);
+  C.floor.add(put(new THREE.Mesh(slab([[0.95, -0.28], [0.95, 0.28], [0.55, 0.6], [-1.38, 0.62], [-1.6, 0.42], [-1.6, -0.42], [-1.38, -0.62], [0.55, -0.6]], 0.02), carbon), 0, 0.05, 0));
+  for (const s of [1, -1]) C.floor.add(put(new THREE.Mesh(fin([[0.5, 0.05], [-1.3, 0.05], [-1.3, 0.1], [0.4, 0.08]], 0.01), carbon), 0, 0, s * 0.61));
+  C.floor.scale.set(1.06, 1, 0.92); C.floor.position.x = -0.02;
+  BOX.floor = { lo: [-1.72, 0.04, -0.57], hi: [1.0, 0.1, 0.57] };
   const REAR_X = WHEEL.wheelRL[0], TRACK = Math.abs(WHEEL.wheelRL[2]);
   f1.position.y = -0.4;
   // tyre smoke: a small pool of soft particles shed from the rear tyres while the car is moving
@@ -204,9 +245,15 @@ export function buildVehicles() {
     sidepodL: [0, 0.05, 0.55], sidepodR: [0, 0.05, -0.55], floor: [0, -0.55, 0], rearWing: [-0.6, 0.45, 0],
     wheelFL: [0.1, 0, 0.7], wheelFR: [0.1, 0, -0.7], wheelRL: [-0.1, 0, 0.7], wheelRR: [-0.1, 0, -0.7], suspension: [0, -0.15, 0],
   };
+  const mid = (g, a) => (BOX[g].lo[a] + BOX[g].hi[a]) / 2;
   const f1Labels = {
-    frontWing: ["frontWing", [1.85, 0.1, 0.5]], halo: ["halo", [0.14, 0.6, 0.2]], sidepods: ["sidepodL", [-0.1, 0.36, 0.4]],
-    powerUnit: ["powerUnit", [-0.72, 0.38, 0.1]], floor: ["floor", [-0.5, 0.06, 0.6]], rearWing: ["rearWing", [-1.68, 0.8, 0.3]], tyres: ["wheelRL", [-1.18, 0.42, 0.74]],
+    frontWing: ["frontWing", [BOX.frontWing.hi[0] - 0.05, mid("frontWing", 1), BOX.frontWing.hi[2] - 0.05]],
+    halo: ["halo", [mid("halo", 0), BOX.halo.hi[1], mid("halo", 2)]],
+    sidepods: ["sidepodL", [mid("sidepodL", 0), BOX.sidepodL.hi[1] - 0.03, BOX.sidepodL.hi[2] - 0.03]],
+    powerUnit: ["powerUnit", [mid("powerUnit", 0), BOX.powerUnit.hi[1], mid("powerUnit", 2)]],
+    floor: ["floor", [BOX.floor.lo[0] + 0.3, mid("floor", 1), BOX.floor.hi[2] - 0.02]],
+    rearWing: ["rearWing", [mid("rearWing", 0), BOX.rearWing.hi[1], BOX.rearWing.hi[2] - 0.05]],
+    tyres: ["wheelRL", [WHEEL.wheelRL[0], WHEEL.wheelRL[1] + 0.12, BOX.wheelRL.hi[2]]],
   };
 
   // ======================= private jet (black, Phenom-style) =======================

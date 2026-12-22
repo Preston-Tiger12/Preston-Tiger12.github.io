@@ -818,3 +818,5 @@ html.menu-open .tmark{--tm1:#FFFFFF;--tm2:#C9D2EA;--tm3:#3A4566;--tm4:#F4F6FB;--
 .static-fallback h2{font:600 22px/1.2 var(--display);margin:32px 0 10px}
 .static-fallback p,.static-fallback li{color:var(--ink2);margin-bottom:8px}
 .static-fallback ul{padding-left:20px}
+
+.insp-card .insp-fact{font-size:13px;color:var(--ink3);margin-top:8px;padding-left:10px;border-left:2px solid var(--hair2)}

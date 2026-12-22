@@ -23,13 +23,13 @@ const phone = () => innerWidth < 760;
 
 // the F1 car, read like an engineer (Home)
 const PARTS = [
-  ["frontWing", "Front wing", "First to meet the air; sets up the flow"],
-  ["halo", "Halo", "Titanium hoop, tested to about 12 tonnes"],
-  ["sidepods", "Sidepods", "Radiators inside, shaped to feed the floor"],
-  ["tyres", "Tyres", "18-inch; four contact patches do everything"],
-  ["rearWing", "Rear wing", "DRS flap opens on the straights"],
-  ["powerUnit", "Power unit", "1.6 L V6 turbo hybrid"],
-  ["floor", "Floor", "Ground effect: most of the downforce"],
+  ["frontWing", "Front wing", "Nose and four elements, the most the rules allow"],
+  ["halo", "Halo", "Titanium hoop, about 7 kg, tested to about 12 tonnes"],
+  ["sidepods", "Sidepods", "High inlets over a deep undercut; radiators inside"],
+  ["tyres", "Tyres", "18-inch: 305 mm front, 405 mm rear"],
+  ["rearWing", "Rear wing", "DRS flap over a beam wing"],
+  ["powerUnit", "Power unit", "Mercedes 1.6 L V6 turbo, MGU-K 120 kW, MGU-H"],
+  ["floor", "Floor", "Ground-effect tunnels and a diffuser"],
 ];
 const SLOT = { frontWing: ["L", 0.18], halo: ["L", 0.34], sidepods: ["L", 0.5], tyres: ["L", 0.66], rearWing: ["R", 0.22], powerUnit: ["R", 0.38], floor: ["R", 0.54] };
 // the skateboard (About / Hobbies)
