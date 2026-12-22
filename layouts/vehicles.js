@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { MCL38, meshParts } from "./mcl38.js";
+import { DecalGeometry } from "three/addons/geometries/DecalGeometry.js";
 
 const BLUE = 0x1a3fd6, GOLD = 0xe5be01;
 const cBlue = new THREE.Color(0x2350f0), cDark = new THREE.Color(0x17181d), cGold = new THREE.Color(GOLD);
@@ -354,6 +355,35 @@ export function buildVehicles() {
     });
   }
   const REAR_X = -1.18, TRACK = 0.6;
+  // ---- finish: the old body, now drawn solid, gets the same polished treatment as the grafted parts: a deep
+  // clearcoat over a more metallic, mirror-smooth paint, with the view-angle falloff so it shades like chrome ----
+  const polished = new Shaded({ vertexColors: true, metalness: 0.6, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.7, side: THREE.DoubleSide });
+  f1.traverse(o => { if (o.isMesh && o.material === livery) o.material = polished; });
+  Object.assign(M.coverLivery, { metalness: 0.6, roughness: 0.1, clearcoatRoughness: 0.02, envMapIntensity: 1.7 });
+
+  // ---- livery: Pres's Tiger mark (from his personal card) with its orbits and stars, BE BRAVE, and gold stars ----
+  f1.updateMatrixWorld(true);
+  const tex = name => { const t = new THREE.TextureLoader().load(`assets/livery/${name}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const decalMat = map => new THREE.MeshPhysicalMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, metalness: 0.45, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide });   // both sides: the old lofts are wound inside out
+  const LOGO = decalMat(tex("tiger-orbit")), BRAVE = decalMat(tex("be-brave")), STAR = decalMat(tex("star"));
+  const decal = (group, target, mat, pos, rot, size) => {
+    if (!target) return;
+    const m = new THREE.Mesh(new DecalGeometry(target, new THREE.Vector3(...pos), new THREE.Euler(...rot), new THREE.Vector3(...size)), mat);
+    m.userData.decal = true; m.renderOrder = 2; group.add(m);
+  };
+  const meshOf = (g, test) => g.children.find(o => o.isMesh && test(o));
+  // thin plates (endplates): project onto the outer face only, or the mark prints mirrored on the inner face too
+  const outerZ = (m, s) => { m.geometry.computeBoundingBox(); return m.position.z + (s > 0 ? m.geometry.boundingBox.max.z : m.geometry.boundingBox.min.z); };
+  for (const s of [1, -1]) {
+    const face = s > 0 ? 0 : Math.PI;                  // project from outside, so the mark reads the right way on both sides
+    const pod = C[s > 0 ? "sidepodL" : "sidepodR"];
+    decal(pod, meshOf(pod, o => o.material === polished), LOGO, [-0.2, 0.25, s * 0.49], [0, face, 0], [0.46, 0.23, 0.24]);
+    decal(C.engineCover, meshOf(C.engineCover, o => o.material === M.coverLivery), BRAVE, [-0.56, 0.56, s * 0.135], [-0.54 * s, face, 0], [0.4, 0.065, 0.2]);
+    const rwEnd = meshOf(C.rearWing, o => Math.abs(o.position.z - s * 0.46) < 1e-3), fwEnd = meshOf(C.frontWing, o => Math.abs(o.position.z - s * 0.705) < 1e-3);
+    decal(C.rearWing, rwEnd, LOGO, [-1.7, 0.6, outerZ(rwEnd, s)], [0, face, 0], [0.38, 0.19, 0.008]);
+    decal(C.frontWing, fwEnd, STAR, [1.8, 0.13, outerZ(fwEnd, s)], [0, face, 0], [0.11, 0.11, 0.008]);
+  }
+  decal(C.nose, meshOf(C.nose, o => o.material === polished), STAR, [1.28, 0.26, 0], [-Math.PI / 2, 0, 0], [0.11, 0.11, 0.2]);
   f1.position.y = -0.4;
   // tyre smoke: a small pool of soft particles shed from the rear tyres while the car is moving
   const SMOKE = 70, smPos = new Float32Array(SMOKE * 3), smLife = new Float32Array(SMOKE), smSeed = new Float32Array(SMOKE);

@@ -85,7 +85,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   let selected = null, fly = null;
   const setFade = id => car.group.children.forEach(g => {
     const on = !id || GROUPS[id]?.includes(g.name);
-    g.traverse(o => { if (o.isLineSegments) { o.material.transparent = true; o.material.opacity = on ? (o.userData.op ??= o.material.opacity) : 0.04; return; } if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.transparent !== !on) m.needsUpdate = true; m.transparent = !on; m.opacity = on ? 1 : 0.12; m.depthWrite = on; }); });
+    g.traverse(o => { if (o.isLineSegments) { o.material.transparent = true; o.material.opacity = on ? (o.userData.op ??= o.material.opacity) : 0.04; return; } if (!o.isMesh) return; if (o.userData.decal) { o.material.opacity = on ? 1 : 0.12; return; } (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.transparent !== !on) m.needsUpdate = true; m.transparent = !on; m.opacity = on ? 1 : 0.12; m.depthWrite = on; }); });
   });
   const select = id => {
     selected = id || null;
