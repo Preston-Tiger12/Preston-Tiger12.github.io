@@ -510,7 +510,7 @@ export function buildVehicles(onlyF1 = false) {
   band.add(fat(ticks));
   // casting: once the page has loaded, each line traces itself and the stars appear in turn, outside in
   const castPlan = [[band.children[0], 0, 1.1], [band.children[1], 0.15, 1.25], [band.children[3], 0.5, 1.7], [outerRing.children[0], 0.9, 2.1],
-    [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.7, 4.3], [innerRing.children[1], 1.7, 4.3]]
+    [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.7, 3.4], [innerRing.children[1], 1.7, 3.4]]
     .map(([o, a, b]) => ({ o, a, b, fat: o.isLineSegments2, n: o.isLineSegments2 ? o.geometry.attributes.instanceStart.count : o.geometry.attributes.position.count }));
   // the tip of each ring is a fizzing white-hot spark, trailed by a short thick glowing tail that cools a moment after it passes
   outerRing.children[1].userData.r = 2.25;
@@ -585,14 +585,15 @@ export function buildVehicles(onlyF1 = false) {
     wheelSpinners.forEach(w => { w.rotation.z -= ((reduced ? 0 : 2.2) + motion * 26) * dt; });   // a steady roll at rest, faster with scroll speed
 
     // cast once the loading screen has gone and the floor is showing; undo it when the car is taken apart, so it recasts on the way back
-    if (castT < 0 && fxReady && ground > 0.3 && !document.querySelector(".loader")) { castT = 0; castAt = reduced ? t - 7.3 / 0.6 : t; }
+    if (castT < 0 && fxReady && ground > 0.3 && !document.querySelector(".loader")) { castT = 0; castAt = reduced ? t - 4.2 / 0.6 : t; }
     else if (castT >= 0 && ground < 0.12) { castT = -1; castTo(0); }
-    // timed by the real clock, not the frame step, so slow frames while the page warms up can't drag it out (whole cast about 7 s)
-    if (castT >= 0 && castT < 7.3) { castT = Math.min(7.3, (t - castAt) * 0.6); castTo(castT); }
+    // timed by the real clock, not the frame step, so slow frames while the page warms up can't drag it out
+    // (7 s from the first ring to the star settled in gold)
+    if (castT >= 0 && castT < 4.2) { castT = Math.min(4.2, (t - castAt) * 0.6); castTo(castT); }
     // the rip: the whole circle runs a little hot while it is cast, then cools to a fine line
-    const rip = castT < 0 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
+    const rip = castT < 0 ? 0 : castT < 3.4 ? 1 : Math.max(0, 1 - (castT - 3.4) / 0.8), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
     // motes: a burst while the circle is cast, then a gentle, steady drift
-    if (castT >= 0 && !reduced) mAcc += (castT < 4.3 ? 16 : 5) * dt;
+    if (castT >= 0 && !reduced) mAcc += (castT < 3.4 ? 16 : 5) * dt;
     if (tinted !== dark) { tinted = dark; tailTint(dark); }
     // fizz: each live tip spits short-lived sparks in all directions
     heads.forEach((c, h) => { if (!hLife[h]) return; c.fz = (c.fz || 0) + 55 * dt;
@@ -631,7 +632,7 @@ export function buildVehicles(onlyF1 = false) {
     magic.visible = ground > 0.01 && fxReady;
     starMat.uniforms.uA.value = spell * ground * (dark ? 1 : 0.9); starMat.uniforms.uT.value = t; chainMat.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.2 * rip)); chainMat.linewidth = (1.1 + 0.6 * rip) * DPR;
     // the star burns cyan from its first stroke, then cools to gold with the rest
-    const burn = castT < 1.7 ? 0 : castT < 4.3 ? 1 : Math.max(0, 1 - (castT - 4.3) / 3);
+    const burn = castT < 1.7 ? 0 : castT < 3.4 ? 1 : Math.max(0, 1 - (castT - 3.4) / 0.8);
     starLine.opacity = Math.min(1, spell * ground * ((dark ? 0.35 : 0.45) + 0.65 * burn)); starLine.linewidth = (1.1 + 2.2 * burn) * DPR;
     hotMat.opacity = ground * flick;
     const mb = dark ? THREE.CustomBlending : THREE.NormalBlending;

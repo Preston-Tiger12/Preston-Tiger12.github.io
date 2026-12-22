@@ -65,7 +65,7 @@ function contact(h, heading = ["Drop", "in."], launch = false) {
   const cards = [
     `<div class="hx-c-card glass"><span>Status</span><b><i class="dot"></i>${esc(h.status)}</b></div>`,
     h.handle && `<div class="hx-c-card glass" data-cursor="Tiger"><span>Socials</span><b>${esc(h.handle)}</b></div>`,
-    c.email && `<a class="hx-c-card glass" href="mailto:${esc(c.email)}" data-cursor="Email"><span>Email</span><b>${esc(c.email)}</b></a>`,
+    c.email && `<a class="hx-c-card glass" href="mailto:${esc(c.email)}" data-cursor="Email"><span>Email</span><b>${esc(c.email).replace("@", "<wbr>@")}</b></a>`,
     c.linkedin && `<a class="hx-c-card glass" href="${esc(c.linkedin)}" target="_blank" rel="noopener" data-cursor="Open"><span>LinkedIn</span><b>Connect</b></a>`,
     c.cv && `<a class="hx-c-card glass" href="${esc(c.cv)}" target="_blank" rel="noopener" data-cursor="Open"><span>CV</span><b>Download</b></a>`,
   ].filter(Boolean);
@@ -322,8 +322,9 @@ export function render(kind, h, projects, root) {
         { y: sy(() => numST, "start"), pose: { ...jet, x: P ? -0.45 : -0.66, y: P ? -0.6 : -0.5, s: P ? 0.3 : 0.36, rx: 0.5, ry: 0.4, rz: 0.25 } },
         { y: sy(() => numST, "end"), pose: { ...jet, x: P ? 0.45 : 0.66, y: P ? -0.6 : -0.45, s: P ? 0.3 : 0.36, rx: 0.4, ry: -0.4, rz: 0.3 } },
       ] : []),
-      { y: () => top(cont)() - innerHeight * 0.1, pose: { ...rk, x: P ? 0.5 : 0.55, y: P ? -0.1 : -0.25, s: P ? 0.5 : 0.62, rx: 0.12, ry: 0, rz: Math.PI / 2, fx: 0.3 } },
-      { y: () => top(cont)() + cont.offsetHeight - innerHeight, pose: { ...rk, x: P ? 0.5 : 0.55, y: P ? 0.3 : 0.3, s: P ? 0.5 : 0.62, rx: 0.12, ry: 1.6, rz: Math.PI / 2, fx: 1 } },
+      // on phones the rocket keeps to its own lane on the right, beside the cards (see .hx-c-cards in the CSS)
+      { y: () => top(cont)() - innerHeight * 0.1, pose: { ...rk, x: P ? 0.68 : 0.55, y: P ? -0.1 : -0.25, s: P ? 0.24 : 0.62, rx: 0.12, ry: 0, rz: Math.PI / 2, fx: 0.3 } },
+      { y: () => top(cont)() + cont.offsetHeight - innerHeight, pose: { ...rk, x: P ? 0.68 : 0.55, y: P ? 0.3 : 0.3, s: P ? 0.24 : 0.62, rx: 0.12, ry: 1.6, rz: Math.PI / 2, fx: 1 } },
     );
   } else {
     const story = root.querySelector("#started"), rec = root.querySelector("#record"), hob = root.querySelector("#hobbies"), cont = root.querySelector("#contact");
