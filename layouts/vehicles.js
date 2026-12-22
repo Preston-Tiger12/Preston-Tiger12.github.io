@@ -449,6 +449,33 @@ export function buildVehicles(onlyF1 = false) {
     ticks.push(c * 2.42, 0, sn * 2.42, c * (2.42 - l), 0, sn * (2.42 - l)); }
   const tg = new THREE.BufferGeometry(); tg.setAttribute("position", new THREE.Float32BufferAttribute(ticks, 3));
   band.add(new THREE.LineSegments(tg, chainMat));
+  // casting: once the page has loaded, each line traces itself and the stars appear in turn, outside in
+  const castPlan = [[band.children[0], 0, 1.1], [band.children[1], 0.15, 1.25], [band.children[3], 0.5, 1.7], [outerRing.children[0], 0.9, 2.1],
+    [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.8, 2.8], [innerRing.children[1], 1.8, 2.8]]
+    .map(([o, a, b]) => ({ o, a, b, n: o.geometry.attributes.position.count, pair: o.isLineSegments }));
+  const castTo = p => castPlan.forEach(c => { const k = Math.min(1, Math.max(0, (p - c.a) / (c.b - c.a))), e = 1 - (1 - k) ** 3;
+    c.o.geometry.setDrawRange(0, c.pair ? 2 * Math.floor(c.n / 2 * e) : Math.floor(c.n * e)); });
+  castTo(0);
+  let castT = -1;                                       // seconds since casting began; -1 until the page has loaded
+  // motes: small white stars that float up off the circle, drift outwards, twinkle and fade
+  const MOTES = 60, mPos = new Float32Array(MOTES * 3), mVel = new Float32Array(MOTES * 3), mLife = new Float32Array(MOTES), mSeed = new Float32Array(MOTES), mRate = new Float32Array(MOTES);
+  for (let i = 0; i < MOTES; i++) mSeed[i] = Math.random();
+  const mGeo = new THREE.BufferGeometry();
+  mGeo.setAttribute("position", new THREE.BufferAttribute(mPos, 3)); mGeo.setAttribute("aLife", new THREE.BufferAttribute(mLife, 1)); mGeo.setAttribute("aSeed", new THREE.BufferAttribute(mSeed, 1));
+  const moteMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, ...keepAlpha,
+    uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uScale: { value: 300 }, uT: { value: 0 } },
+    vertexShader: `attribute float aLife; attribute float aSeed; uniform float uScale, uT; varying float vA;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        vA = aLife * (1.0 - aLife) * 4.0 * (0.6 + 0.4 * sin(uT * 3.0 + aSeed * 30.0));
+        gl_PointSize = uScale * (0.14 + 0.12 * aSeed) * (0.7 + 0.5 * (1.0 - aLife)) / -mv.z; }`,
+    fragmentShader: `uniform vec3 uColor; varying float vA;
+      void main(){ vec2 c = (gl_PointCoord - 0.5) * 2.0;
+        float cross = max(exp(-abs(c.x) * 12.0) * exp(-abs(c.y) * 2.4), exp(-abs(c.y) * 12.0) * exp(-abs(c.x) * 2.4));
+        float a = min(1.0, (cross * 1.3 + exp(-dot(c, c) * 10.0)) * vA); if (a < 0.01) discard; gl_FragColor = vec4(uColor, a); }`,
+  });
+  const motes = new THREE.Points(mGeo, moteMat); motes.frustumCulled = false; magic.add(motes);
+  let mNext = 0, mAcc = 0;
   let spell = 1;
   let smNext = 0, smAcc = 0, trailLen = 0, glow = 0;
   const wheelSpinners = [C.wheelFL, C.wheelFR, C.wheelRL, C.wheelRR].map(g => g.children[0]);
@@ -456,6 +483,25 @@ export function buildVehicles(onlyF1 = false) {
     const go = Math.min(1, motion / 1.5), t = now / 1000;
     wheelSpinners.forEach(w => { w.rotation.z -= motion * 26 * dt; });
 
+    if (castT < 0 && !document.querySelector(".loader")) castT = 0;   // start casting once the loading screen has gone
+    if (castT >= 0 && castT < 3) { castT += dt; castTo(castT); }
+    // motes: a burst while the circle is cast, then a gentle, steady drift
+    if (castT >= 0) mAcc += (castT < 2.8 ? 16 : 5) * dt;
+    while (mAcc > 1) { mAcc -= 1;
+      const i = mNext, r = Math.random, a = r() * Math.PI * 2, rad = 2.08 + 0.34 * r(); mNext = (mNext + 1) % MOTES;
+      mPos[i * 3] = Math.cos(a) * rad; mPos[i * 3 + 1] = 0.02; mPos[i * 3 + 2] = Math.sin(a) * rad;
+      const up = 0.14 + 0.2 * r(), out = 0.02 + 0.06 * r();
+      mVel[i * 3] = Math.cos(a) * out; mVel[i * 3 + 1] = up; mVel[i * 3 + 2] = Math.sin(a) * out;
+      mLife[i] = 1; mRate[i] = 1 / (2.4 + 1.6 * r());
+    }
+    for (let i = 0; i < MOTES; i++) if (mLife[i] > 0) {
+      mLife[i] = Math.max(0, mLife[i] - dt * mRate[i]);
+      for (let k = 0; k < 3; k++) mPos[i * 3 + k] += mVel[i * 3 + k] * dt;
+      mPos[i * 3] += 0.02 * Math.sin(t * 1.3 + mSeed[i] * 20) * dt;
+    }
+    mGeo.attributes.position.needsUpdate = true; mGeo.attributes.aLife.needsUpdate = true;
+    moteMat.uniforms.uT.value = t; moteMat.uniforms.uColor.value.set(dark ? 0xffffff : 0x1a3fd6);
+    if (moteMat.blending !== (dark ? THREE.CustomBlending : THREE.NormalBlending)) { moteMat.blending = dark ? THREE.CustomBlending : THREE.NormalBlending; moteMat.needsUpdate = true; }
     // the circle dims a little while the page scrolls
     spell += (1 - 0.4 * go - spell) * (1 - Math.pow(0.03, dt));
     outerRing.rotation.y = t * 0.05; innerRing.rotation.y = -t * 0.09; band.rotation.y = -t * 0.02;
