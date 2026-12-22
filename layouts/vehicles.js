@@ -450,8 +450,10 @@ export function buildVehicles(onlyF1 = false) {
     g.add(new THREE.Points(geo, starMat));
     const link = (i, j) => seg.push(pos[i * 3], 0, pos[i * 3 + 2], pos[j * 3], 0, pos[j * 3 + 2]);
     if (linkAll) for (let i = 0; i < n; i++) link(i, (i + 1) % n);
-    else for (let i = 0; i < n; i++) link(i, (i + 2) % n);           // every other star: two triangles, a six-pointed star
-    g.add(fat(seg)); magic.add(g); return g;
+    else [0, 2, 4, 0].forEach((v, i, a) => i && link(a[i - 1], v)), [1, 3, 5, 1].forEach((v, i, a) => i && link(a[i - 1], v));   // two triangles, a six-pointed star
+    const l = fat(seg); g.add(l); magic.add(g);
+    if (!linkAll) { l.userData.strokes = [[0, 1, 2], [3, 4, 5]]; l.userData.seg = Float32Array.from(seg); }   // traced as two pens, one per triangle
+    return g;
   };
   const outerRing = ring(30, 2.25, true), innerRing = ring(6, 1.7, false);
   const circle = (r, n = 160) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2;
@@ -464,11 +466,17 @@ export function buildVehicles(onlyF1 = false) {
   band.add(fat(ticks));
   // casting: once the page has loaded, each line traces itself and the stars appear in turn, outside in
   const castPlan = [[band.children[0], 0, 1.1], [band.children[1], 0.15, 1.25], [band.children[3], 0.5, 1.7], [outerRing.children[0], 0.9, 2.1],
-    [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.8, 2.8], [innerRing.children[1], 1.8, 2.8]]
+    [outerRing.children[1], 0.9, 2.1], [band.children[2], 1.4, 2.3], [innerRing.children[0], 1.7, 3.3], [innerRing.children[1], 1.7, 3.3]]
     .map(([o, a, b]) => ({ o, a, b, fat: o.isLineSegments2, n: o.isLineSegments2 ? o.geometry.attributes.instanceStart.count : o.geometry.attributes.position.count }));
   // the tip of each ring is a fizzing white-hot spark, trailed by a short thick glowing tail that cools a moment after it passes
   outerRing.children[1].userData.r = 2.25;
-  const heads = castPlan.filter(c => c.o.userData.r), hPos = new Float32Array(heads.length * 3), hLife = new Float32Array(heads.length);
+  // every pen has a path: a point along it for 0..1 of its progress, in its own ring's frame
+  const heads = [];
+  castPlan.forEach(c => { const u = c.o.userData;
+    if (u.r) heads.push({ c, at: e => [Math.cos(e * Math.PI * 2) * u.r, Math.sin(e * Math.PI * 2) * u.r] });
+    else if (u.strokes) u.strokes.forEach(st => heads.push({ c, at: e => { const f = Math.min(e, 1) * st.length, k = Math.min(st.length - 1, Math.floor(f)), w = f - k, o = st[k] * 6, S = u.seg;
+      return [S[o] + (S[o + 3] - S[o]) * w, S[o + 2] + (S[o + 5] - S[o + 2]) * w]; } })); });
+  const hPos = new Float32Array(heads.length * 3), hLife = new Float32Array(heads.length);
   const hGeo = new THREE.BufferGeometry(); hGeo.setAttribute("position", new THREE.BufferAttribute(hPos, 3));
   hGeo.setAttribute("aLife", new THREE.BufferAttribute(hLife, 1)); hGeo.setAttribute("aSeed", new THREE.BufferAttribute(new Float32Array(heads.length).fill(1), 1));
   const TK = 28, LAG = 0.28;                            // segments per tail, and how many seconds behind its tip a tail has cooled
@@ -479,14 +487,21 @@ export function buildVehicles(onlyF1 = false) {
     tails.forEach(l => { const col = l.geometry.attributes.instanceColorStart.data; for (let j = 0; j < TK; j++) for (let h = 0; h < 2; h++) {
       const k = ((j + h) / TK) ** 1.6; dark ? c.copy(hot).multiplyScalar(k) : c.copy(w).lerp(hotL, k); c.toArray(col.array, j * 6 + h * 3); }
       col.needsUpdate = true; }); };
-  const ease = (p, c) => { const k = Math.min(1, Math.max(0, (p - c.a) / (c.b - c.a))); return 1 - (1 - k) ** 3; };
-  const castTo = p => { castPlan.forEach(c => { const e = ease(p, c); c.e = e;
-    if (c.fat) c.o.geometry.instanceCount = Math.floor(c.n * e); else c.o.geometry.setDrawRange(0, Math.floor(c.n * e)); });
-    heads.forEach((c, i) => { const r = c.o.userData.r, turn = c.o.parent.rotation.y, a = c.e * Math.PI * 2 - turn;   // in the circle's frame: undo the ring's own turn
-      hPos.set([Math.cos(a) * r, 0.004, Math.sin(a) * r], i * 3); hLife[i] = c.e > 0 && c.e < 0.995 ? 0.5 : 0;
+  // rings sweep in and slow as they close; the star's straight strokes are drawn at an even, deliberate pace
+  const ease = (p, c) => { const k = Math.min(1, Math.max(0, (p - c.a) / (c.b - c.a))); return c.o.userData.strokes ? k * k * (3 - 2 * k) : 1 - (1 - k) ** 3; };
+  const castTo = p => { castPlan.forEach(c => { const e = ease(p, c), u = c.o.userData; c.e = e;
+    if (u.strokes) {                                    // grow each stroke's current line from corner to corner, collapsing the ones not reached yet
+      const d = c.o.geometry.attributes.instanceStart.data;
+      u.strokes.forEach(st => { const f = e * st.length; st.forEach((sg, k) => { const o = sg * 6, w = Math.min(1, Math.max(0, f - k));
+        for (let q = 0; q < 3; q++) { d.array[o + q] = u.seg[o + q]; d.array[o + 3 + q] = u.seg[o + q] + (u.seg[o + 3 + q] - u.seg[o + q]) * w; } }); });
+      d.needsUpdate = true; c.o.visible = e > 0;
+    } else if (c.fat) c.o.geometry.instanceCount = Math.floor(c.n * e); else c.o.geometry.setDrawRange(0, Math.floor(c.n * e)); });
+    heads.forEach(({ c, at }, i) => { const th = c.o.parent.rotation.y, cs = Math.cos(th), sn = Math.sin(th);   // from the ring's turning frame into the circle's
+      const put = (e, arr, o) => { const [x, z] = at(e); arr[o] = x * cs + z * sn; arr[o + 2] = -x * sn + z * cs; };
+      hPos[i * 3 + 1] = 0.004; put(c.e, hPos, i * 3); hLife[i] = c.e > 0 && c.e < 0.995 ? 0.5 : 0;
       const e0 = ease(p - LAG, c), tl = tails[i], pos = tl.geometry.attributes.instanceStart.data; tl.visible = c.e - e0 > 0.002;
-      if (tl.visible) { for (let j = 0; j <= TK; j++) { const q = (e0 + (c.e - e0) * j / TK) * Math.PI * 2 - turn, x = Math.cos(q) * r, z = Math.sin(q) * r;
-        if (j < TK) pos.array.set([x, 0.003, z], j * 6); if (j > 0) pos.array.set([x, 0.003, z], j * 6 - 3); } pos.needsUpdate = true; } });
+      if (tl.visible) { const A = pos.array; for (let j = 0; j <= TK; j++) { const e = e0 + (c.e - e0) * j / TK;
+        if (j < TK) { put(e, A, j * 6); A[j * 6 + 1] = 0.003; } if (j > 0) { put(e, A, j * 6 - 3); A[j * 6 - 2] = 0.003; } } pos.needsUpdate = true; } });
     hGeo.attributes.position.needsUpdate = hGeo.attributes.aLife.needsUpdate = true; };
   castTo(0);
   let castT = -1;                                       // seconds since casting began; -1 until the page has loaded and the car is on its floor
@@ -522,11 +537,11 @@ export function buildVehicles(onlyF1 = false) {
     // cast once the loading screen has gone and the floor is showing; undo it when the car is taken apart, so it recasts on the way back
     if (castT < 0 && ground > 0.3 && !document.querySelector(".loader")) castT = 0;
     else if (castT >= 0 && ground < 0.12) { castT = -1; castTo(0); }
-    if (castT >= 0 && castT < 4.4) { castT += dt * 0.6; castTo(castT); }   // 0.6: the whole cast takes about 4.7 s
+    if (castT >= 0 && castT < 4.9) { castT += dt * 0.6; castTo(castT); }   // 0.6: the whole cast takes about 5.5 s
     // the rip: the whole circle runs a little hot while it is cast, then cools to a fine line
-    const rip = castT < 0 ? 0 : castT < 2.8 ? 1 : Math.max(0, 1 - (castT - 2.8) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
+    const rip = castT < 0 ? 0 : castT < 3.3 ? 1 : Math.max(0, 1 - (castT - 3.3) / 1.6), flick = 0.8 + 0.2 * Math.sin(t * 41) * Math.sin(t * 17);
     // motes: a burst while the circle is cast, then a gentle, steady drift
-    if (castT >= 0) mAcc += (castT < 2.8 ? 16 : 5) * dt;
+    if (castT >= 0) mAcc += (castT < 3.3 ? 16 : 5) * dt;
     if (tinted !== dark) { tinted = dark; tailTint(dark); }
     // fizz: each live tip spits short-lived sparks in all directions
     heads.forEach((c, h) => { if (!hLife[h]) return; c.fz = (c.fz || 0) + 55 * dt;
