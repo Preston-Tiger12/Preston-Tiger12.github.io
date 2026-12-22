@@ -227,6 +227,18 @@ html.menu-open .cursor{border-color:#fff}
 :root:not([data-theme="dark"]):not(.force-dark) .hx-card-img,:root:not([data-theme="dark"]):not(.force-dark) .hx-rec{box-shadow:0 1px 0 rgba(11,12,14,.04),0 24px 60px -32px rgba(11,12,14,.35);border-color:rgba(11,12,14,.12)}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) .hx-card-img,:root:not([data-theme]) .hx-rec{box-shadow:none;border-color:var(--hair)}}
 
+/* night sky behind Home and About in dark mode (layouts/space.js): violet nebula glows under stars and orbit arcs */
+.space{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;display:none;
+  background:radial-gradient(55% 42% at 52% 58%,rgba(112,58,205,.30),transparent 70%),radial-gradient(38% 32% at 88% 14%,rgba(84,66,196,.24),transparent 72%),
+    radial-gradient(42% 38% at 8% 88%,rgba(52,84,214,.20),transparent 72%),radial-gradient(30% 26% at 20% 22%,rgba(150,70,200,.12),transparent 70%),
+    linear-gradient(180deg,#090b22 0%,#100b2b 48%,#080c20 100%)}
+.space svg{position:absolute;left:0;top:0;width:100%;height:130vh;will-change:transform}
+.space .mk{fill:#fff;stroke:none}
+.space .tw{animation:spTwinkle 6s ease-in-out infinite}
+@keyframes spTwinkle{0%,100%{opacity:.9}50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.space .tw{animation:none}}
+:root[data-theme="dark"] body.is-home .space{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) body.is-home .space{display:block}}
 /* scrolling stays (wheel, touch, keys, Lenis); only the bars are hidden */
 html,body,*{scrollbar-width:none}
 ::-webkit-scrollbar{display:none}

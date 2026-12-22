@@ -21,6 +21,7 @@ async function load() {
   home = await fetch("home.json").then(r => r.ok ? r.json() : null).catch(() => null);
   projects = await Promise.all(ids.map(id =>
     fetch(`projects/${id}/project.json`).then(r => r.json()).then(p => ({ ...p, dir: `projects/${id}/` }))));
+  import("./layouts/space.js").then(m => m.mountSpace()).catch(() => {});
   route();
   setTimeout(warm, 2500);
 }
