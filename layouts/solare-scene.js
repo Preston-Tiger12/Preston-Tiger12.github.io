@@ -5,7 +5,6 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -246,7 +245,7 @@ export function startScene(stage, wrap, chapters) {
   const add = (mesh, parent = sat) => { mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
   // body: 220 x 140 x 140 mm aluminium shell
-  const body = add(new THREE.Mesh(new RoundedBoxGeometry(2.2, 1.4, 1.4, 5, 0.035), M.shell));
+  add(new THREE.Mesh(new RoundedBoxGeometry(2.2, 1.4, 1.4, 5, 0.035), M.shell));
   // mounting bracket, 5 mm plate behind the dish
   add(new THREE.Mesh(new RoundedBoxGeometry(0.05, 1.36, 1.36, 2, 0.012), M.alu)).position.x = -1.125;
 

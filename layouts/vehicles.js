@@ -83,7 +83,7 @@ function tyreGeo(R, w) {
   const g = new THREE.LatheGeometry(pts, 48); g.rotateX(Math.PI / 2); return g;
 }
 
-export function buildVehicles() {
+export function buildVehicles(onlyF1 = false) {
   const livery = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });   // the lofts are wound inside out
   const paint = new THREE.MeshPhysicalMaterial({ color: 0x2350f0, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
   const goldPaint = new THREE.MeshPhysicalMaterial({ color: GOLD, metalness: 0.5, roughness: 0.3, clearcoat: 1 });
@@ -94,19 +94,15 @@ export function buildVehicles() {
   const anthracite = new THREE.MeshPhysicalMaterial({ color: 0x1b1c21, metalness: 0.4, roughness: 0.35, clearcoat: 1 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.82 });
   const rim = new THREE.MeshPhysicalMaterial({ color: GOLD, metalness: 1, roughness: 0.3 });
-  const titanium = new THREE.MeshPhysicalMaterial({ color: 0xa4a7ae, metalness: 1, roughness: 0.3 });
   const chrome = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 1, roughness: 0.08 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x0c1022, metalness: 0.3, roughness: 0.05, clearcoat: 1 });
-  const steel = new THREE.MeshPhysicalMaterial({ color: 0xcfd2d7, metalness: 1, roughness: 0.32 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1b1c20, metalness: 0.4, roughness: 0.5 });
-  const white = new THREE.MeshPhysicalMaterial({ color: 0xf4f4f1, roughness: 0.25, clearcoat: 1 });
 
   const f1Colour = (x, up) => (Math.abs(up + 0.12) < 0.045 ? cGold : up > -0.12 ? cBlue : cDark);
 
   const f1 = new THREE.Group(); f1.name = "f1";
   const C = {};
-  const S = 0.0065, OX = -0.065;
-  const toSite = (x, y, z) => [x * S + OX, z * S, -y * S];
+  const S = 0.0065;
   const line = (color, opacity) => new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
   const EDGE = { livery: line(0x01040f, 1), paint: line(0x01040f, 1), gold: line(0x2e2100, 1), carbon: line(0x0e121b, 1) };
   const STRIPE = [37, 39];
@@ -457,6 +453,9 @@ export function buildVehicles() {
     powerUnit: ["powerUnit", [-0.72, 0.42, 0.1]], floor: ["floor", [-0.3, 0.06, 0.56]], rearWing: ["rearWing", [-1.68, 0.8, 0.3]], tyres: ["wheelRL", [-1.18, 0.42, 0.74]],
   };
 
+  const f1Model = { group: f1, parts: C, apart: f1Apart, labels: f1Labels, streaks: trailMat, fx: FX, tick: f1Tick };
+  if (onlyF1) return { models: [f1Model] };
+
   const jet = new THREE.Group(); jet.name = "jet";
   const J = {};
   const jetPaint = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04 });
@@ -499,7 +498,6 @@ export function buildVehicles() {
   J.tail.add(new THREE.Mesh(fin([[-1.4, 0.2], [-1.95, 0.22], [-2.08, 0.86], [-1.88, 0.86]], 0.03), nacMat));
   J.tail.add(put(new THREE.Mesh(slab([[-1.86, 0], [-2.0, 0.55], [-2.1, 0.55], [-2.08, 0], [-2.1, -0.55], [-2.0, -0.55]], 0.025), nacMat), 0, 0.86, 0));
   J.tail.add(new THREE.Mesh(fin([[-1.88, 0.86], [-2.08, 0.86], [-2.08, 0.89], [-1.88, 0.89]], 0.032), goldPaint));
-  const jetApart = { fuselage: [0, 0, 0], wings: [0, -0.5, 0], engines: [0, 0.35, 0], tail: [-0.4, 0.35, 0] };
 
   const camo = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.55 });
   const camoA = new THREE.Color(0xa6abb1), camoB = new THREE.Color(0x8c9198);
@@ -629,11 +627,11 @@ export function buildVehicles() {
 
   return {
     models: [
-      { group: f1, parts: C, apart: f1Apart, labels: f1Labels, streaks: trailMat, fx: FX, tick: f1Tick },
+      f1Model,
       { group: flight, parts: FL, apart: flightApart, labels: {}, streaks: streakMat, tick: flightTick },
       { group: rocket, parts: R, apart: rocketApart, labels: {}, plume: plumeMat },
     ],
   };
 }
 
-export function buildF1() { return buildVehicles().models[0]; }
+export function buildF1() { return buildVehicles(true).models[0]; }
