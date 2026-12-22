@@ -1,18 +1,4 @@
-/* Home and About.
- *
- * One model (orbit-scene.js) floats over both pages. Home goes ground, air, orbit:
- * an F1 car, a private jet escorted by two fighters, then a rocket. About ends with Hobbies, where the
- * skateboard, surfboard and snowboard take over. Each section moves differently:
- *   hero      pinned: the name splits apart letter by letter
- *   intro     line-by-line mask reveal
- *   anatomy   pinned: the F1 car comes apart, labels draw their leader lines
- *   work      pinned: a horizontal track of projects (the jet flies along)
- *   numbers   pinned: each figure grows to fill the screen, then hands over
- *   contact   a blue circle opens from the centre and the rocket lights up
- * About: rows that scramble in, a pinned card deck with a progress ring, and a
- * pinned Hobbies stage (skateboard apart, then surfboard, then snowboard).
- * Text effects: labels decode with ScrambleText; "Tiger" glitches now and then.
- */
+/* Home and About. One model (orbit-scene.js) floats over both pages. */
 
 import { orbit } from "./orbit-scene.js";
 
@@ -21,7 +7,6 @@ const pad = i => String(i).padStart(2, "0");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const phone = () => innerWidth < 760;
 
-// the F1 car, read like an engineer (Home)
 const PARTS = [
   ["frontWing", "Front wing", "Nose and four elements, the most the rules allow"],
   ["halo", "Halo", "Titanium hoop, about 7 kg, tested to about 12 tonnes"],
@@ -32,7 +17,6 @@ const PARTS = [
   ["floor", "Floor", "Ground-effect tunnels and a diffuser"],
 ];
 const SLOT = { frontWing: ["L", 0.18], halo: ["L", 0.34], sidepods: ["L", 0.5], tyres: ["L", 0.66], rearWing: ["R", 0.22], powerUnit: ["R", 0.38], floor: ["R", 0.54] };
-// the skateboard (About / Hobbies)
 const SKATE = [
   ["grip", "Grip tape", "Silicon carbide grit"],
   ["deck", "Deck", "7-ply maple, cross-grain"],
@@ -48,7 +32,6 @@ const HOBBIES = [
   ["Snow", "Twin tip, steel edges, gold straps."],
 ];
 
-// leader-line labels that follow a model's parts while a section is pinned
 function wireLabels(sc, section, parts, slots, mi, getP, from, to, until, counter, P) {
   const tags = [...section.querySelectorAll(".hx-tag")], lines = [...section.querySelectorAll(".hx-leaders line")], dots = [...section.querySelectorAll(".hx-leaders circle")];
   return sc.onFrame((screenOf, pose) => {
@@ -77,8 +60,6 @@ function wireLabels(sc, section, parts, slots, mi, getP, from, to, until, counte
 const tagsHTML = (parts, inspect) => `<svg class="hx-leaders" aria-hidden="true">${parts.map(([id]) => `<line data-for="${id}"/><circle r="3.5" data-for="${id}"/>`).join("")}</svg>
     ${parts.map(([id, name, spec], i) => `<div class="hx-tag glass" data-part="${id}"${inspect ? ' data-cursor="Zoom" role="button" tabindex="0"' : ""}><b>${pad(i + 1)}</b><span>${esc(name)}</span><small>${esc(spec)}</small></div>`).join("")}`;
 
-// contact: a launch pad, not a flood. Huge type on the page ground, a countdown that runs with the scroll,
-// a warm glow where the rocket lights, and glass cards for the ways to reach me.
 function contact(h, heading = ["Drop", "in."], launch = false) {
   const c = h.contact || {};
   const cards = [
@@ -99,12 +80,10 @@ function contact(h, heading = ["Drop", "in."], launch = false) {
 }
 
 const clocks = h => (h.clocks || []).map(([city, tz]) => `<dt>${esc(city)}</dt><dd class="num" data-tz="${esc(tz)}">--:--</dd>`).join("");
-// option B (after Meer Mohsin's cinematic text): uppercase words that blur in, one word set in script
 const cine = (text, script) => String(text).split(" ").map(w => w.replace(/[^\w]/g, "").toLowerCase() === script.toLowerCase()
   ? `<span class="w script" aria-hidden="true">${esc(w)}</span>` : `<span class="w" aria-hidden="true">${esc(w)}</span>`).join(" ");
 const nick = h => `<span class="glitch" data-text="${esc(h.nick || "")}">${esc(h.nick || "")}</span>`;
 
-// ---------- markup ----------
 function homeHTML(h, projects) {
   const [first, ...rest] = String(h.name).split(" ");
   const chars = w => [...w].map(c => `<span class="c">${esc(c)}</span>`).join("");
@@ -204,7 +183,6 @@ function aboutHTML(h) {
   ${contact(h)}`;
 }
 
-// ---------- behaviour ----------
 export function render(kind, h, projects, root) {
   const { gsap, ScrollTrigger, SplitText } = window;
   const sc = orbit();
@@ -219,14 +197,12 @@ export function render(kind, h, projects, root) {
   function setup() {
   ctx = gsap.context(() => {}, root);
 
-  // clocks
   const fmt = {};
   const tick = () => root.querySelectorAll("[data-tz]").forEach(el => {
     const tz = el.dataset.tz; fmt[tz] ||= new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }); el.textContent = fmt[tz].format(new Date()); });
   tick(); const iv = setInterval(tick, 15000); kill.push(() => clearInterval(iv));
 
   ctx.add(() => {
-    // line reveals: each line rises out of its own mask (DESIGN.md: text reveals by line)
     root.querySelectorAll("[data-lines]").forEach(el => {
       const s = SplitText.create(el, { type: "lines", mask: "lines", linesClass: "ln" }); splits.push(s);
       if (reduced) return;
@@ -234,7 +210,6 @@ export function render(kind, h, projects, root) {
     });
   });
 
-  // text effects: labels decode once on arrival, "Tiger" glitches every few seconds
   const { ScrambleTextPlugin } = window;
   if (ScrambleTextPlugin && !reduced) ctx.add(() => {
     root.querySelectorAll("[data-scramble]").forEach(el => {
@@ -277,7 +252,6 @@ export function render(kind, h, projects, root) {
       work = root.querySelector("#work"), nums = root.querySelector("#numbers"), cont = root.querySelector("#contact");
 
     ctx.add(() => {
-      // hero: pinned for one screen; the two rows of the name split apart letter by letter
       const tl = gsap.timeline({ scrollTrigger: { trigger: hero, start: "top top", end: "+=100%", scrub: 0.6, pin: true } });
       tl.to(".hx-row.r1 .c", { xPercent: i => -60 - i * 28, yPercent: i => -20 - (i % 3) * 30, opacity: 0, ease: "none", stagger: 0.02 }, 0)
         .to(".hx-row.r2 .c", { xPercent: i => 40 + i * 30, yPercent: i => 20 + (i % 3) * 25, opacity: 0, ease: "none", stagger: 0.02 }, 0)
@@ -288,11 +262,9 @@ export function render(kind, h, projects, root) {
     });
     const heroST = ScrollTrigger.getAll().find(t => t.trigger === hero);
 
-    // anatomy: pinned for three screens; satellite explodes, then each label draws in
     let anatP = 0, anatST;
     ctx.add(() => { anatST = ScrollTrigger.create({ trigger: anat, start: "top top", end: "+=300%", pin: true, scrub: true, onUpdate: s => { anatP = s.progress; } }); });
     const anatOff = wireLabels(sc, anat, PARTS, SLOT, 0, () => anatP, 0.22, 0.82, 1, root.querySelector("#anatN"), P);
-    // inspector: zoom into the exploded car (opened from the button or any label)
     const inspect = async id => {
       const { openInspector } = await import("./inspect.js");
       const host = document.querySelector(".orbit");   // the page's own model sleeps while the inspector is open
@@ -302,7 +274,6 @@ export function render(kind, h, projects, root) {
     anat.querySelectorAll(".hx-tag[data-cursor]").forEach(t => { t.onclick = () => inspect(t.dataset.part); t.onkeydown = e => { if (e.key === "Enter") inspect(t.dataset.part); }; });
     kill.push(anatOff);
 
-    // work: horizontal track while pinned
     let workST;
     ctx.add(() => {
       const track = work.querySelector(".hx-track"), cards = [...track.children];
@@ -313,7 +284,6 @@ export function render(kind, h, projects, root) {
       cards.forEach(c => gsap.from(c.querySelector(".hx-card-img"), { clipPath: "inset(100% 0 0 0)", ease: "power2.out", duration: 1, scrollTrigger: { trigger: work, start: "top 60%", once: true } }));
     });
 
-    // numbers: each figure grows from small to screen-filling, then the next one takes over
     let numST;
     if (nums) ctx.add(() => {
       const stats = [...nums.querySelectorAll(".hx-stat")];
@@ -327,7 +297,6 @@ export function render(kind, h, projects, root) {
       numST = ScrollTrigger.getAll().find(t => t.trigger === nums);
     });
 
-    // contact: the countdown runs with the scroll; at zero the outlined line fills and the pad glows
     ctx.add(() => {
       const tm = cont.querySelector("#tminus");
       ScrollTrigger.create({ trigger: cont, start: "top 75%", end: "bottom bottom", scrub: true, onUpdate: st => {
@@ -337,7 +306,6 @@ export function render(kind, h, projects, root) {
       } });
     });
 
-    // ground, air, orbit: F1 car through the top half, the jet from the work track, the rocket for contact
     const sy = (stf, k) => () => stf()?.[k] ?? 0;
     const f1 = { m: 0 }, jet = { m: 1 }, rk = { m: 2 };
     const workIn = () => (workST?.start ?? 0) + (workST ? (workST.end - workST.start) * 0.22 : 0);
@@ -359,7 +327,6 @@ export function render(kind, h, projects, root) {
     );
   } else {
     const story = root.querySelector("#started"), rec = root.querySelector("#record"), hob = root.querySelector("#hobbies"), cont = root.querySelector("#contact");
-    // record: a pinned stack; each card rises to the front while the ring fills
     let recST;
     ctx.add(() => {
       const cards = [...rec.querySelectorAll(".hx-rec")], ring = rec.querySelector(".hx-ring .p"), C = 2 * Math.PI * 35;
@@ -372,7 +339,6 @@ export function render(kind, h, projects, root) {
       recST = ScrollTrigger.getAll().find(t => t.trigger === rec);
     });
     // (created after the record pin so its start includes that pin's spacer)
-    // hobbies: pinned; the skateboard comes apart, then the surfboard, then the snowboard
     let hobP = 0, hobST;
     const slides = [...hob.querySelectorAll(".hx-hob-slides article")];
     ctx.add(() => { hobST = ScrollTrigger.create({ trigger: hob.querySelector(".hx-hob-pin"), start: "top top", end: "+=450%", pin: true, scrub: true,

@@ -76,7 +76,6 @@ export function render(p, root) {
       ${bullets(p.improve, "improve", "improve")}
     </div>`;
 
-  // ---------- the physics model ----------
   const I = s.w * s.t ** 3 / 12, k = 3 * s.E * I / s.L ** 3, mBeam = s.L * s.w * s.t * s.rho;
   const fNat = grams => Math.sqrt(k / (mBeam + grams / 1000)) / (2 * Math.PI);
   const peak = 1 / (2 * s.zeta);
@@ -91,7 +90,6 @@ export function render(p, root) {
   $("tExplode").onclick = e => { st.explode = !st.explode; e.currentTarget.setAttribute("aria-pressed", st.explode); };
   $("tTune").onclick = e => { st.auto = !st.auto; if (!st.auto) st.tune = 0; e.currentTarget.setAttribute("aria-pressed", st.auto); };
 
-  // ---------- parts list and info card ----------
   const card = $("exCard");
   const select = id => {
     st.part = id || "";
@@ -103,12 +101,11 @@ export function render(p, root) {
   };
   document.querySelectorAll(".ex-parts button").forEach(b => b.onclick = () => select(b.dataset.part));
 
-  // ---------- readouts: written at ~10 Hz and only when the text changes ----------
+  // readouts: written at ~10 Hz and only when the text changes
   const out = {};
   const put = (id, text) => { if (out[id] !== text) { out[id] = text; $(id).textContent = text; } };
   let uiT = 0;
 
-  // ---------- one simulation step per rendered frame ----------
   const step = dt => {
     const fn = fNat(st.mass);
     if (st.auto) st.tune += clamp((st.fm - fn) - st.tune, -1.5 * dt, 1.5 * dt);   // electrical tuning, ±3 Hz

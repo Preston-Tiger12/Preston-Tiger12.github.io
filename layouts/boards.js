@@ -26,7 +26,6 @@ function plate(L, w, top, bot, nx = 96, nz = 14) {
     groups.push([start, idx.length - start]);
   };
   grid(top, true); grid(bot, false);   // winding: top faces +y, bottom faces -y
-  // rail: a strip along each edge joining top and bottom
   const start = idx.length;
   for (const side of [-1, 1]) {
     const base = pos.length / 3;
@@ -68,7 +67,6 @@ export function buildBoards() {
   const urethane = new THREE.MeshPhysicalMaterial({ color: 0xf1ead8, roughness: 0.55, clearcoat: 0.2, sheen: 0.4 });
   const maple = new THREE.MeshStandardMaterial({ color: 0xd8b688, roughness: 0.6 });
 
-  // ---------------- skateboard ----------------
   const skate = new THREE.Group(); skate.name = "skate";
   const sw = x => { const a = Math.abs(x); return a <= 1.42 ? 0.5 : Math.sqrt(Math.max(0, 0.25 - (a - 1.42) ** 2)) * 1.0; };
   const kick = (x, z) => 0.34 * Math.pow(sstep(1.25, 1.92, Math.abs(x)), 1.4) + 0.035 * (z / 0.5) ** 2;
@@ -113,7 +111,6 @@ export function buildBoards() {
   const skateApart = { grip: [0, 0.75, 0], deck: [0, 0, 0], bushings: [0, -0.38, 0], trucks: [0, -0.72, 0], wheelsA: [0, -0.72, 0.55], wheelsB: [0, -0.72, -0.55], bearingsA: [0, -0.72, 0.95], bearingsB: [0, -0.72, -0.95] };
   const skateLabels = { grip: ["grip", [0.4, 0.04, 0.3]], deck: ["deck", [-1.3, -0.02, -0.45]], trucks: ["trucks", [1.12, -T - 0.2, 0.22]], bushings: ["bushings", [1.07, -T - 0.1, 0]], bearings: ["bearingsA", [1.12, -T - 0.2, 0.47]], wheels: ["wheelsA", [-1.12, -T - 0.2, 0.45]] };
 
-  // ---------------- surfboard ----------------
   const surf = new THREE.Group(); surf.name = "surf";
   const L = 1.95;
   const tt = x => (x + L) / (2 * L);                                             // 0 tail, 1 nose
@@ -123,7 +120,7 @@ export function buildBoards() {
   const dome = (x, z) => { const hw = Math.max(swd(x), 1e-4); return Math.sqrt(Math.max(0, 1 - (z / hw) ** 2)); };
   const surfTop = graphic(2048, 512, (g, W, H) => {
     g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
-    g.fillStyle = "#3a2c1a"; g.fillRect(0, H / 2 - 3, W, 6);                                    // stringer
+    g.fillStyle = "#3a2c1a"; g.fillRect(0, H / 2 - 3, W, 6);
     g.fillStyle = BLUE; g.fillRect(W * 0.62, 0, W * 0.05, H); g.fillStyle = GOLD; g.fillRect(W * 0.69, 0, W * 0.015, H);
     word(g, "TIGER", W * 0.36, H * 0.5, H * 0.2, BLUE, 1.4);
   });
@@ -140,7 +137,6 @@ export function buildBoards() {
     const f = new THREE.Mesh(finG, finMat); f.position.set(fx, rocker(fx) - thick(fx) * 0.38, fz); f.rotation.y = toe; P.surfBody.add(f);
   }
 
-  // ---------------- snowboard ----------------
   const snow = new THREE.Group(); snow.name = "snow";
   const nw = x => { const a = Math.abs(x); if (a <= 1.5) return 0.43 + 0.055 * (a / 1.5) ** 2; return 0.485 * Math.sqrt(Math.max(0, 1 - ((a - 1.5) / 0.45) ** 2)); };
   const tip = x => 0.3 * Math.pow(sstep(1.38, 1.95, Math.abs(x)), 1.6) - 0.025 * Math.cos(Math.PI * x / 3);

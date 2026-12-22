@@ -1,8 +1,4 @@
-/* Inspector: a full-screen viewer for the exploded F1 car.
- * Scroll or pinch to zoom, drag to orbit, right-drag (or two fingers) to pan.
- * Click a part (on the model or in the list) to fly to it; the rest fades back.
- * Opens from the anatomy section on Home; Esc or the close button returns you there.
- */
+/* Full-screen viewer for the exploded F1 car, opened from the anatomy section on Home. */
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -53,7 +49,6 @@ export function openInspector(parts, focusId, hooks = {}) {
   scene.background = new THREE.Color(ground);
   const dark = isDark();
 
-  // studio, as in the main scene
   const env = new THREE.Scene();
   env.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.MeshBasicMaterial({ color: dark ? 0x2a3350 : 0xa9acb3, side: THREE.BackSide })));
   const box = (w, h, p, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); env.add(m); };
@@ -67,7 +62,6 @@ export function openInspector(parts, focusId, hooks = {}) {
   for (const k in car.apart) { const a = car.apart[k]; car.parts[k].position.x += a[0]; car.parts[k].position.y += a[1]; car.parts[k].position.z += a[2]; }
   car.group.traverse(o => { if (o.isMesh || o.isLineSegments) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
   scene.add(car.group);
-  // grid floor for scale
   const grid = new THREE.GridHelper(8, 32, dark ? 0x3a4060 : 0xb8bbc2, dark ? 0x1a1e2e : 0xd8dade); grid.position.y = -1.05; scene.add(grid);
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
@@ -79,7 +73,6 @@ export function openInspector(parts, focusId, hooks = {}) {
   const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   resize(); addEventListener("resize", resize);
 
-  // ---------- selecting parts ----------
   const groupOf = obj => { for (let o = obj; o; o = o.parent) if (o.parent === car.group) return o.name; return null; };
   const idOfGroup = name => Object.keys(GROUPS).find(id => GROUPS[id].includes(name));
   const card = el.querySelector(".insp-card");
@@ -115,7 +108,6 @@ export function openInspector(parts, focusId, hooks = {}) {
     select(id && id !== selected ? id : null);
   });
 
-  // ---------- loop ----------
   let raf = 0;
   const ease = t => 1 - Math.pow(1 - t, 3);
   const loop = now => {

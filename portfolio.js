@@ -16,7 +16,6 @@ let projects = [];
 let home = null;
 let observers = [];
 
-// ---------- 1. load ----------
 async function load() {
   const ids = await fetch("projects/index.json").then(r => r.json());
   home = await fetch("home.json").then(r => r.ok ? r.json() : null).catch(() => null);
@@ -34,7 +33,6 @@ function current() {
 
 const pad = i => String(i).padStart(2, "0");
 
-// ---------- smooth scroll (Lenis) driving GSAP ScrollTrigger ----------
 let lenis = null;
 if (window.gsap && window.ScrollTrigger) {
   gsap.registerPlugin(ScrollTrigger, window.SplitText, window.ScrambleTextPlugin);
@@ -68,7 +66,6 @@ function route() {
   goTop();
 }
 
-// ---------- menu: a full-screen blue panel with giant links ----------
 const menu = $("#menu"), menuBtn = $("#menuBtn");
 let menuTimer = 0;
 function openMenu() {
@@ -100,7 +97,6 @@ document.addEventListener("click", e => {
   if (el && typeof current() === "string") goTo(el);
   else { pendingScroll = to; location.hash = "home"; }
 });
-// ---------- 2. render ----------
 const img = (p, f, alt = "", cls = "") => f ? `<img src="${esc(p.dir + f)}" alt="${esc(alt)}" class="${cls}" loading="lazy" decoding="async">` : "";
 
 const SECTIONS = {
@@ -206,7 +202,6 @@ async function render(p) {
   wire(p);
 }
 
-// ---------- 2b. Home and About (layouts/home.js) ----------
 let booted = false, orbitMod = null;
 function hideOrbit() { orbitMod?.orbit().hide(); }
 
@@ -227,7 +222,6 @@ async function renderPage(kind) {
   loader?.done();
 }
 
-// first visit: a counter in gold script, then the cover lifts
 function showLoader() {
   const L = document.createElement("div");
   L.className = "loader";
@@ -246,11 +240,9 @@ function showLoader() {
   return { done() { ready = true; } };
 }
 
-// ---------- 3. behaviour ----------
 function wire(p) {
   observers.forEach(o => o.disconnect()); observers = [];
 
-  // hero render tilts toward the pointer
   const hero = $(".stage3d img");
   if (hero && !reduced) {
     let tx = 0, ty = 0, x = 0, y = 0, raf;
@@ -261,7 +253,6 @@ function wire(p) {
     hero.style.transition = "none";
   }
 
-  // headings reveal once
   // (watch the parent: a fully clipped element never counts as visible)
   const rv = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.querySelectorAll(":scope > .rv").forEach(h => h.classList.add("in")); rv.unobserve(e.target); } }), { rootMargin: "0px 0px -12% 0px" });
   document.querySelectorAll(".rv").forEach(el => reduced ? el.classList.add("in") : rv.observe(el.parentElement));
@@ -283,13 +274,11 @@ function wire(p) {
     steps.forEach(s => so.observe(s)); observers.push(so); set(0);
   }
 
-  // table of contents follows the scroll
   const links = [...document.querySelectorAll(".toc a")];
   const to = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", "s-" + a.dataset.to === e.target.id)); }), { rootMargin: "-40% 0px -55% 0px" });
   document.querySelectorAll(".sec").forEach(s => to.observe(s)); observers.push(to);
   links.forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById("s-" + a.dataset.to).scrollIntoView({ behavior: reduced ? "auto" : "smooth" }); });
 
-  // calculator
   const calc = $(".calc");
   if (calc) {
     const k = JSON.parse(calc.dataset.calc), D = $("#cD"), T = $("#cT");
@@ -306,7 +295,6 @@ function wire(p) {
   }
 }
 
-// ---------- 4. theme: light ("paper") and dark ("night"); the Piezo page is night only ----------
 const SUN = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
 const MOON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`;
 const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
@@ -319,15 +307,13 @@ $("#theme").onclick = () => {
   slashMark();
 };
 paintTheme();
-// Brand mark: a theme switch spins the star a quarter turn while the chrome re-colours.
-// Removing the class and forcing a reflow restarts the CSS animation on every click.
+// removing the class and forcing a reflow restarts the CSS animation on every click
 function slashMark() {
   const m = document.querySelector(".tmark");
   if (!m || m.classList.contains("tm-wait")) return;
   m.classList.remove("tm-intro", "tm-go"); void m.offsetWidth; m.classList.add("tm-go");
 }
-// One-time intro: the claws rip the space open and the star appears. It plays as the loader lifts,
-// or after a fallback delay when there is no loader (a deep link, or reduced motion).
+// plays as the loader lifts, or after a fallback delay when there is no loader (deep link, reduced motion)
 let markShown = false;
 function revealMark() {
   if (markShown) return; markShown = true;
@@ -336,7 +322,6 @@ function revealMark() {
 }
 setTimeout(revealMark, 4000);
 
-// ---------- custom cursor (mouse only), after the Hangar's: a dot that sticks and a ring that follows ----------
 // The ring grows over anything clickable and shows that element's data-cursor word ("Open", "Read").
 if (matchMedia("(pointer: fine)").matches && !reduced) {
   const ring = $("#cursor"), dot = $("#cursorDot"), word = ring.firstElementChild;
@@ -372,7 +357,6 @@ if (matchMedia("(pointer: fine)").matches && !reduced) {
   document.documentElement.addEventListener("mouseleave", () => document.documentElement.classList.remove("has-cursor"));
 }
 
-// ---------- 5. boot ----------
 // phone and desktop choreographies differ: rebuild Home or About when the layout crosses 760 px
 let wasPhone = innerWidth < 760;
 addEventListener("resize", () => { const ph = innerWidth < 760; if (ph !== wasPhone) { wasPhone = ph; if (typeof current() === "string") renderPage(current()); } });

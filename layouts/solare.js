@@ -1,9 +1,5 @@
-/* "Solare" layout: a scroll-driven 3D story, inspired by casadisolare.com.
- *
- * The page is a stack of chapters over a pinned WebGL stage (solare-scene.js).
- * Each chapter in project.json names a camera "shot"; scrolling blends between them.
- * Everything after the story (calculator, CAD, final design) is ordinary HTML.
- */
+/* Scroll-driven 3D story over a pinned WebGL stage (solare-scene.js); each chapter in project.json
+ * names a camera "shot" and scrolling blends between them. */
 
 import { startScene } from "./solare-scene.js";
 
@@ -40,9 +36,7 @@ export function render(p, root, helpers) {
   return () => { stop(); delete document.body.dataset.layout; document.body.classList.remove("sol-dark"); };
 }
 
-// ---------- the sections after the 3D story ----------
-// Heart Aerospace-style bullets: square swatch, short bold label, one line.
-// tone "did" is sun-orange, tone "improve" is cool blue.
+// bullet tones: "did" is sun-orange, "improve" is cool blue
 export function bullets(block, tone, id) {
   if (!block) return "";
   return `<section class="sol-sec" id="${id}">

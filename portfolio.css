@@ -34,7 +34,6 @@ a{color:inherit}
 :focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 [hidden]{display:none!important}
 
-/* ---------- header: mark + name, page line, theme, menu ---------- */
 .top{position:fixed;inset:0 0 auto 0;z-index:40;display:flex;align-items:center;gap:22px;padding:16px var(--edge);pointer-events:none}
 .top>*{pointer-events:auto}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto}
@@ -64,7 +63,6 @@ html.menu-open .navline,html.menu-open #theme{opacity:0;pointer-events:none}
 html.menu-open .brand,html.menu-open .brand .mark{color:#fff}
 html.menu-open,html.menu-open body{overflow:hidden}
 
-/* full-screen menu: five solid blue columns drop in, then the links rise */
 .menu{position:fixed;inset:0;z-index:35;color:#fff}
 .menu-wipe{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr)}
 .menu-wipe i{background:var(--blue);transform:scaleY(0);transform-origin:top;transition:transform .55s var(--snap)}
@@ -87,7 +85,6 @@ html.menu-open,html.menu-open body{overflow:hidden}
 .menu-contact{display:flex;flex-direction:column;gap:6px;font-weight:500}
 .menu-contact a{color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.4);align-self:flex-start}
 
-/* ---------- hero ---------- */
 .hero{position:relative;min-height:100svh;display:grid;grid-template-rows:1fr auto;padding:88px var(--edge) 32px;overflow:hidden}
 .giant{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font:800 clamp(150px,31vw,560px)/.8 var(--display);letter-spacing:-.06em;color:var(--giant);white-space:nowrap;user-select:none;pointer-events:none}
 .giantlabel{position:absolute;right:var(--edge);top:88px;text-align:right;max-width:200px}
@@ -102,7 +99,6 @@ html.menu-open,html.menu-open body{overflow:hidden}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:13px;border-top:1px solid var(--hair);padding-top:14px}
 .facts dt{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);padding-top:2px}
 
-/* ---------- page body ---------- */
 .body{display:grid;grid-template-columns:200px minmax(0,1fr);gap:48px;padding:0 var(--edge)}
 .toc{position:sticky;top:96px;align-self:start;display:flex;flex-direction:column;gap:2px;padding-top:96px}
 .toc a{font-size:13px;color:var(--ink3);text-decoration:none;padding:5px 0;display:flex;gap:10px;align-items:center;transition:color .2s var(--ease)}
@@ -116,7 +112,6 @@ html.menu-open,html.menu-open body{overflow:hidden}
 .sec .intro{color:var(--ink2);max-width:52ch;margin-top:16px;font-size:17px}
 .summary{font-size:clamp(18px,1.7vw,24px);line-height:1.4;max-width:46ch;padding:96px 0 0}
 
-/* chain: sticky render on the left, steps scroll past */
 .chain{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;margin-top:48px}
 .chainstage{position:sticky;top:90px;height:calc(100svh - 140px);max-height:640px;display:grid;place-items:center;background:var(--raised);border-radius:4px;border:1px solid var(--hair);overflow:hidden}
 .chainstage img{position:absolute;max-width:78%;max-height:70%;object-fit:contain;opacity:0;transform:scale(.94) rotate(-2deg);transition:opacity .5s var(--ease),transform .7s var(--ease)}
@@ -137,7 +132,6 @@ html.menu-open,html.menu-open body{overflow:hidden}
 .step p{max-width:46ch;color:var(--ink2)}
 .step .inl{display:none}
 
-/* calculator */
 .calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;margin-top:40px;align-items:start}
 .ctrl{display:flex;flex-direction:column;gap:28px}
 .ctrl label{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);margin-bottom:10px}
@@ -153,13 +147,11 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .read small{font-size:12px;color:var(--ink3)}
 .note{font-size:13px;color:var(--ink3);margin-top:18px;max-width:60ch}
 
-/* figure */
 .fig{margin-top:40px;background:#fff;border-radius:4px;border:1px solid var(--hair);padding:clamp(8px,2vw,24px)}
 .fig img{width:100%;height:auto}
 .fig a{display:block;cursor:zoom-in}
 .cap{font-size:13px;color:var(--ink2);margin-top:14px;max-width:62ch}
 
-/* parts */
 .parts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--hair);border:1px solid var(--hair);margin-top:40px}
 .part{background:var(--ground);aspect-ratio:3/4;display:flex;flex-direction:column;justify-content:space-between;padding:14px;position:relative;overflow:hidden}
 .part img{position:absolute;inset:18% 12% 22%;width:76%;height:60%;object-fit:contain;transition:transform .5s var(--ease)}
@@ -167,7 +159,6 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .part .ini{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(40px,5vw,72px)/1 var(--display);letter-spacing:-.05em;color:var(--hair2)}
 .part span{font-size:13px;position:relative}
 
-/* rows: contribution and reflection */
 .rows{margin-top:40px;border-top:1px solid var(--hair)}
 .row{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;padding:22px 0;border-bottom:1px solid var(--hair)}
 .row h3{font:600 20px/1.1 var(--display);letter-spacing:-.02em}
@@ -181,11 +172,9 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 
 .empty{min-height:100svh;display:grid;place-items:center;color:var(--ink2)}
 
-/* reveal: lines clip up once, only for headings */
 .rv{clip-path:inset(0 0 100% 0);transform:translateY(18px);transition:clip-path .8s var(--ease),transform .8s var(--ease)}
 .rv.in{clip-path:inset(-20% -2% -20% -2%);transform:none}
 
-/* ---------- responsive ---------- */
 @media (max-width:1100px){
   .body{grid-template-columns:minmax(0,1fr)}
   .toc{display:none}
@@ -216,7 +205,6 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
   .rv{clip-path:none;transform:none}
 }
 
-/* ---------- custom cursor (after the Hangar's) ---------- */
 @media (pointer:fine){html.has-cursor,html.has-cursor a,html.has-cursor button,html.has-cursor [data-cursor]{cursor:none}}
 .cursor,.cursor-dot{position:fixed;left:0;top:0;z-index:90;pointer-events:none;opacity:0;transition:opacity .25s}
 html.has-cursor .cursor,html.has-cursor .cursor-dot{opacity:1}
@@ -231,17 +219,14 @@ html.has-cursor .cursor,html.has-cursor .cursor-dot{opacity:1}
 .cursor.down{width:28px;height:28px;margin:-14px 0 0 -14px}
 html.menu-open .cursor{border-color:#fff}
 
-/* ---------- glass (labels, inspector panels) ---------- */
 .glass{background:color-mix(in srgb,var(--raised) 52%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);
   backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);
   box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 40%,transparent),0 10px 30px -12px rgba(0,0,0,.35);border-radius:10px}
 :root[data-theme="dark"] .glass,:root.force-dark .glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 30px -12px rgba(0,0,0,.6)}
 
-/* light mode: white cards on paper need an edge and a soft lift */
 :root:not([data-theme="dark"]):not(.force-dark) .hx-card-img,:root:not([data-theme="dark"]):not(.force-dark) .hx-rec{box-shadow:0 1px 0 rgba(11,12,14,.04),0 24px 60px -32px rgba(11,12,14,.35);border-color:rgba(11,12,14,.12)}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) .hx-card-img,:root:not([data-theme]) .hx-rec{box-shadow:none;border-color:var(--hair)}}
 
-/* ---------- inspector (layouts/inspect.js) ---------- */
 .insp{position:fixed;inset:0;z-index:70;background:var(--ground)}
 .insp .insp-panel,.insp .insp-close,.insp .insp-reset{opacity:0;transform:translateY(10px);transition:opacity .4s,transform .5s var(--ease)}
 .insp.on .insp-panel,.insp.on .insp-close,.insp.on .insp-reset{opacity:1;transform:none}
@@ -276,7 +261,6 @@ html.insp-open .top{opacity:0;pointer-events:none}
   .insp-reset{right:12px;top:72px;bottom:auto}
 }
 
-/* ---------- text effects ---------- */
 .glitch{position:relative;display:inline-block}
 .glitch::before,.glitch::after{content:attr(data-text);position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .glitch.go::before,.brand:hover .glitch::before{color:var(--blue);animation:glA .55s steps(2,end) 1}
@@ -285,7 +269,6 @@ html.insp-open .top{opacity:0;pointer-events:none}
 @keyframes glA{0%{opacity:1;clip-path:inset(10% 0 60% 0);transform:translate(-4px,0)}25%{clip-path:inset(55% 0 20% 0);transform:translate(3px,0)}50%{clip-path:inset(30% 0 45% 0);transform:translate(-2px,0)}75%{clip-path:inset(75% 0 5% 0);transform:translate(4px,0)}100%{opacity:0;clip-path:inset(0 0 100% 0)}}
 @keyframes glB{0%{opacity:1;clip-path:inset(65% 0 10% 0);transform:translate(4px,0)}25%{clip-path:inset(15% 0 70% 0);transform:translate(-3px,0)}50%{clip-path:inset(45% 0 30% 0);transform:translate(2px,0)}75%{clip-path:inset(5% 0 80% 0);transform:translate(-4px,0)}100%{opacity:0;clip-path:inset(0 0 100% 0)}}
 
-/* ---------- Home and About (layouts/home.js) ---------- */
 .orbit{position:fixed;inset:0;z-index:30;pointer-events:none}
 .orbit canvas{display:block;width:100%!important;height:100%!important}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--go);display:inline-block;margin-right:8px;vertical-align:1px}
@@ -298,12 +281,10 @@ html.insp-open .top{opacity:0;pointer-events:none}
 .hx-count b{color:var(--ink);font-weight:600}
 .ln{padding-bottom:.04em}
 
-/* readout ladder (DESIGN.md: system readouts, pinned to corners) */
 .hx-read{display:grid;grid-template-columns:auto auto;gap:6px 18px;font-size:12px;border-top:1px solid var(--hair2);padding-top:10px;width:max-content;max-width:340px}
 .hx-read dt{font:500 10px/1.6 var(--text);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
 .hx-read dd{color:var(--ink)}
 
-/* loader */
 .loader{position:fixed;inset:0;z-index:60;background:var(--ground);color:var(--ink);display:grid;place-items:center;align-content:center;gap:8px;clip-path:inset(0 0 0 0);transition:clip-path 1s var(--snap)}
 .loader .glitch{font:800 22px/1 var(--display);letter-spacing:-.03em}
 .loader b{font:400 clamp(96px,14vw,200px)/1 var(--script);color:var(--gold);font-variant-numeric:tabular-nums;min-width:3.2ch;text-align:center}
@@ -311,7 +292,6 @@ html.insp-open .top{opacity:0;pointer-events:none}
 .loader .bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--blue);transform-origin:left;transform:scaleX(var(--p,0))}
 .loader.out{clip-path:inset(0 0 100% 0)}
 
-/* hero */
 .hx-hero{position:relative;height:100svh;min-height:560px;overflow:hidden}
 .hx-tl{position:absolute;left:var(--edge);top:92px}
 .hx-tr{position:absolute;right:var(--edge);top:92px}
@@ -329,7 +309,6 @@ html.insp-open .top{opacity:0;pointer-events:none}
 .hx-cue i{display:block;width:40px;height:1px;background:var(--gold);transform-origin:left;animation:cue 2.2s var(--ease) infinite}
 @keyframes cue{0%{transform:scaleX(0)}60%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}
 
-/* intro: copy on the left half, the satellite drifts to the right */
 .hx-intro{position:relative;min-height:110svh;padding:22svh var(--edge) 16svh;display:flex;flex-direction:column;gap:32px}
 .hx-lead{font:700 clamp(34px,4.6vw,78px)/.98 var(--display);letter-spacing:-.045em;max-width:15ch}
 .hx-cine{font:700 clamp(40px,6vw,104px)/.94 var(--display);letter-spacing:-.04em;text-transform:uppercase;max-width:min(17ch,70vw)}
@@ -339,7 +318,6 @@ html.insp-open .top{opacity:0;pointer-events:none}
 .hx-sub{font-size:clamp(17px,1.35vw,20px);line-height:1.5;color:var(--ink2);max-width:46ch}
 .hx-intro .hx-more{align-self:flex-start}
 
-/* anatomy: pinned, the satellite comes apart and the labels draw in */
 .hx-anatomy{position:relative;height:100svh;overflow:hidden}
 .hx-anat-head{position:absolute;left:var(--edge);bottom:84px;display:flex;flex-direction:column;gap:16px;max-width:520px}
 .hx-anat-head .hx-h{font-size:clamp(34px,4.4vw,72px)}
@@ -359,7 +337,6 @@ html.insp-open .top{opacity:0;pointer-events:none}
 .hx-anatomy:not(.live) .hx-tag,.hx-hobbies:not(.live) .hx-tag{opacity:0}
 .hx-anat-foot{position:absolute;left:var(--edge);right:var(--edge);bottom:30px;display:flex;justify-content:space-between;align-items:center}
 
-/* work: pinned horizontal track */
 .hx-work{position:relative}
 .hx-work-pin{height:100svh;display:flex;flex-direction:column;justify-content:center;gap:34px;overflow:hidden}
 .hx-work-head{display:flex;justify-content:space-between;align-items:center;padding:0 var(--edge)}
@@ -377,7 +354,6 @@ a.hx-card:hover .hx-card-t{color:var(--blue)}
 .hx-ghost{font:800 clamp(80px,12vw,200px)/1 var(--display);letter-spacing:-.06em;color:transparent;-webkit-text-stroke:1px var(--ink3);text-transform:uppercase}
 .is-next .hx-card-t{color:var(--ink3)}
 
-/* numbers: one figure at a time, growing to fill the screen */
 .hx-numbers{position:relative;height:100svh;overflow:hidden}
 .hx-numbers>.hx-label{position:absolute;left:var(--edge);top:96px}
 .hx-stat{position:absolute;inset:0;display:grid;place-items:center;align-content:center;pointer-events:none}
@@ -387,8 +363,7 @@ a.hx-card:hover .hx-card-t{color:var(--blue)}
 .hx-stat:nth-child(odd) b{color:var(--ink)}
 .hx-stat:nth-child(even) b{color:var(--blue)}
 
-/* contact: the one blue flood, opened as a circle from the centre */
-/* contact: a launch pad on the page ground (no flood). --p is scroll progress through the section */
+/* --p is scroll progress through the section */
 .hx-contact{position:relative;min-height:100svh;display:flex;align-items:flex-end;padding:120px var(--edge) 48px;overflow:hidden;color:var(--ink);--p:0}
 .hx-pad{position:absolute;inset:0;pointer-events:none}
 .hx-pad .glow{position:absolute;left:55%;bottom:-18%;width:70vw;height:70vw;transform:translateX(-50%);border-radius:50%;
@@ -414,7 +389,6 @@ a.hx-card:hover .hx-card-t{color:var(--blue)}
 .hx-c-card b{font:700 clamp(16px,1.4vw,20px)/1.2 var(--display);letter-spacing:-.02em}
 a.hx-c-card:hover{border-color:var(--blue);transform:translateY(-2px)}
 
-/* about */
 .hx-ab-hero{position:relative;min-height:100svh;padding:22svh var(--edge) 48px;display:flex;flex-direction:column;gap:30px}
 .hx-ab-title{font:800 clamp(56px,9vw,170px)/.86 var(--display);letter-spacing:-.06em;max-width:9ch}
 .hx-ab-read{margin-top:auto;grid-template-columns:auto 1fr;max-width:520px}
@@ -457,7 +431,6 @@ a.hx-c-card:hover{border-color:var(--blue);transform:translateY(-2px)}
 .hx-rec p{color:var(--ink2);max-width:52ch}
 .hx-ab-next{padding:18svh var(--edge);display:flex;flex-direction:column;gap:24px}
 
-/* footer */
 .foot{position:relative;z-index:31;display:flex;align-items:baseline;gap:24px;padding:36px var(--edge);border-top:1px solid var(--hair);font-size:13px;background:var(--ground)}
 .foot .mu{margin-right:auto}
 .sig{font:400 40px/1 var(--script);color:var(--gold)}
@@ -522,11 +495,6 @@ body.is-home .foot{border-top:0}
   .menu-links .mt{transform:none}
 }
 
-/* =========================================================
-   Solare layout (layouts/solare.js)
-   Art direction: dawn over the terminator. Sand paper, aubergine ink,
-   one sun-orange. Text sits on the scene, never in boxes.
-   ========================================================= */
 body[data-layout="solare"]{
   --s-paper:#EFE4D8;--s-paper2:#F7EFE6;--s-ink:#2B2233;--s-ink2:#665A6B;--s-ink3:#9A8E98;--s-line:rgba(43,34,51,.14);
   --s-sun:#D99A00;--s-scrim:rgba(247,232,216,.92);--s-scrim0:rgba(247,232,216,0);
@@ -540,20 +508,17 @@ body[data-layout="solare"] .top{padding-top:14px;padding-bottom:28px;background:
 body[data-layout="solare"] .foot{border-color:var(--s-line);background:var(--s-paper);position:relative;z-index:2;margin-top:0}
 body[data-layout="solare"] .foot .mu{color:var(--s-ink2)}
 
-/* loader: a parabola draws itself, then the paper lifts */
 .sol-loader{position:fixed;inset:0;z-index:50;background:var(--s-paper);display:grid;place-items:center;transition:opacity .7s var(--ease) .1s,visibility 0s .8s}
 .sol-loader svg{width:120px;overflow:visible}
 .sol-loader path{fill:none;stroke:var(--s-sun);stroke-width:5;stroke-linecap:round;stroke-dasharray:160;stroke-dashoffset:160;animation:solDraw .8s var(--ease) forwards}
 .sol-loader.done{opacity:0;visibility:hidden}
 @keyframes solDraw{to{stroke-dashoffset:0}}
 
-/* 3D stage pinned behind everything */
 .sol-stage{position:fixed;inset:0;z-index:0;transition:opacity .2s linear;background:var(--s-paper)}
 .sol-stage canvas{width:100%!important;height:100%!important;display:block}
 .sol-fallback{position:absolute;inset:0;margin:auto;width:min(760px,86vw);height:auto;max-height:70vh;object-fit:contain}
 .sol-stage.gl .sol-fallback{display:none}
 
-/* one backdrop pinned to the viewport; the active chapter picks its side */
 .sol-scrim{position:fixed;inset:0;z-index:1;pointer-events:none}
 .sol-scrim i{position:absolute;inset:0;opacity:0;transition:opacity .7s var(--ease)}
 .sol-scrim .l{background:linear-gradient(90deg,var(--s-scrim) 0%,var(--s-scrim) 22%,var(--s-scrim0) 52%)}
@@ -561,7 +526,6 @@ body[data-layout="solare"] .foot .mu{color:var(--s-ink2)}
 .sol-scrim .b{background:linear-gradient(0deg,var(--s-scrim) 0%,var(--s-scrim) 18%,var(--s-scrim0) 62%)}
 .sol-scrim[data-side="l"] .l,.sol-scrim[data-side="r"] .r,.sol-scrim[data-side="b"] .b{opacity:1}
 
-/* chapters: one screen each; copy sits on a soft scrim on its own side */
 .sol-chapters{position:relative;z-index:2}
 .sol-ch{position:relative;min-height:100svh;display:flex;align-items:center;padding:96px var(--edge) 56px;pointer-events:none}
 .sol-right{justify-content:flex-end}
@@ -575,7 +539,6 @@ body[data-layout="solare"] .foot .mu{color:var(--s-ink2)}
 .sol-specs dd{color:var(--s-ink);font-variant-numeric:tabular-nums;text-align:right}
 .sol-specs.big{font-size:15px;gap:10px 24px;align-self:start}
 
-/* hero: huge serif over the sun, a bottom scrim keeps it legible */
 .sol-hero{align-items:flex-end;padding-bottom:44px}
 .sol-hero .sol-copy{max-width:none;width:100%;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);column-gap:48px;align-items:end;opacity:1;transform:none}
 .sol-hero .sol-kicker{grid-column:1/-1}
@@ -585,7 +548,6 @@ body[data-layout="solare"] .foot .mu{color:var(--s-ink2)}
 .sol-facts dt{color:var(--s-ink3)}
 .sol-scroll{grid-column:1/-1;justify-self:center;margin-top:30px;font-size:12px;color:var(--s-ink2)}
 
-/* after the story: ordinary page on paper */
 .sol-after{position:relative;z-index:2;background:var(--s-paper);padding:16px var(--edge) 32px}
 .sol-sec{padding:96px 0;border-bottom:1px solid var(--s-line);max-width:1240px;margin:0 auto}
 .sol-sec:last-child{border-bottom:0}
@@ -677,7 +639,6 @@ body.sol-dark .sol-tuner.ok .sol-freq span{color:#7DDC9E}
   .sol-loader{display:none}
 }
 
-/* swatch bullets (after heartaerospace.com): square marker, bold label, one line */
 .blt{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 48px;margin-top:40px;max-width:1040px}
 .blt li{display:grid;grid-template-columns:14px minmax(0,1fr);column-gap:12px;row-gap:6px;align-items:baseline}
 .blt .sw{width:10px;height:10px;border-radius:1px;background:var(--s-sun);transform:translateY(1px)}
@@ -686,9 +647,6 @@ body.sol-dark .sol-tuner.ok .sol-freq span{color:#7DDC9E}
 .blt p{grid-column:2;color:var(--s-ink2);font-size:16px;line-height:1.55;max-width:46ch}
 @media (max-width:760px){.blt{grid-template-columns:minmax(0,1fr);gap:22px}}
 
-/* =========================================================
-   Explore layout (layouts/explore.js): an interactive 3D workbench
-   ========================================================= */
 .ex-stage{position:relative;height:100svh;min-height:620px;overflow:hidden;background:#0b0d18}
 .ex-canvas{position:absolute;inset:0}
 .ex-canvas canvas{width:100%!important;height:100%!important;display:block;touch-action:pan-y;cursor:grab}
@@ -759,14 +717,9 @@ body.sol-dark .sol-tuner.ok .sol-freq span{color:#7DDC9E}
   .ex-how{grid-template-columns:minmax(0,1fr)}
 }
 
-/* about title in the option-B style: uppercase blur-in words, "Brave" in gold script */
 .hx-ab-title.hx-ab-cine{font:700 clamp(54px,8.6vw,160px)/.92 var(--display);letter-spacing:-.045em;text-transform:uppercase;max-width:9.6ch}
 .hx-ab-cine .script{font:400 1.8em/.55 var(--script);text-transform:none;letter-spacing:0;color:var(--gold);padding:0 .08em 0 .04em;vertical-align:-.12em}
 
-/* ---------- brand mark: chrome north star (v1.2.0) ----------
-   On first load three claws rip the space open, the tears widen until the star shows through,
-   then the claws fade and only the star stays. A theme switch spins it a quarter turn and re-colours
-   the chrome. Over the star, the cursor is pulled into orbit around it (portfolio.js) so it never covers it. */
 :root{--tm1:#2A2F3A;--tm2:#0B0C0E;--tm3:#AEB6C6;--tm4:#14171E;--tm5:#4A5163;--tm-claw:#C9A300}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--tm1:#FFFFFF;--tm2:#C9D2EA;--tm3:#3A4566;--tm4:#F4F6FB;--tm5:#8792B4;--tm-claw:#E5BE01}}
 :root[data-theme="dark"],:root.force-dark{--tm1:#FFFFFF;--tm2:#C9D2EA;--tm3:#3A4566;--tm4:#F4F6FB;--tm5:#8792B4;--tm-claw:#E5BE01}
@@ -780,7 +733,6 @@ html.menu-open .tmark{--tm1:#FFFFFF;--tm2:#C9D2EA;--tm3:#3A4566;--tm4:#F4F6FB;--
 .tm-rips path{stroke-width:0}
 .tm-claws{stroke:var(--tm-claw);opacity:0}
 .tm-sheen{transform:translateX(0)}
-/* hover: the star swells and brightens while the cursor orbits it */
 .tmark:hover .tm-body{transform:scale(1.12);filter:brightness(1.15) drop-shadow(0 0 4px color-mix(in srgb,var(--tm-claw) 55%,transparent))}
 .tmark:hover .tm-sheen{animation:tmSheen .8s var(--ease) 1}
 @media (prefers-reduced-motion:no-preference){
@@ -806,7 +758,6 @@ html.menu-open .tmark{--tm1:#FFFFFF;--tm2:#C9D2EA;--tm3:#3A4566;--tm4:#F4F6FB;--
 @keyframes tmSpin{0%{transform:rotate(0) scale(1)}35%{transform:rotate(-25deg) scale(.78)}100%{transform:rotate(90deg) scale(1)}}
 @keyframes tmSheen{from{transform:translateX(0)}to{transform:translateX(70px)}}
 @keyframes tmGlow{0%{filter:none}30%{filter:drop-shadow(0 0 5px var(--tm-claw))}100%{filter:none}}
-/* cursor in orbit: the ring centres on the star, the dot rides the ring on the side the mouse is */
 .cursor.warp,.cursor.warp.word,.cursor.warp.hover{width:60px;height:60px;margin:-30px 0 0 -30px;background:transparent;backdrop-filter:none;
   border:1px solid color-mix(in srgb,var(--tm-claw) 75%,transparent);box-shadow:0 0 16px -5px var(--tm-claw),inset 0 0 14px -8px var(--tm-claw)}
 .cursor.warp span{opacity:0}

@@ -1,11 +1,4 @@
-/* The 3D scene behind the Solare layout.
- *
- * Rendering: physically based materials lit by an environment map made from
- * our own sky (so the dish mirrors the dawn), a soft-shadowed sun light,
- * HDR bloom, AgX tone mapping, then grain and vignette.
- * Everything is procedural: no textures to download.
- * Units: 1 = 100 mm, from the group report.
- */
+/* The 3D scene behind the Solare layout. Everything is procedural. Units: 1 = 100 mm, from the group report. */
 
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -19,8 +12,6 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = t => t * t * (3 - 2 * t);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// ---------- art direction ----------
-// "Dawn over the terminator" (light) and "night pass" (dark).
 const PALETTES = {
   light: {
     skyTop: "#9E92C8", skyMid: "#EDAF8C", skyLow: "#FFD3A0", halo: "#FFB866",
@@ -56,7 +47,6 @@ export const SHOTS = {
 };
 const KEYS = ["body", "explode", "rays", "heat", "glow", "cold", "spin", "shift"];
 
-// ---------- shared GLSL ----------
 const NOISE = /* glsl */`
   float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float noise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -70,7 +60,6 @@ const SOFT_POINT_FRAG = /* glsl */`
   void main(){ vec2 c = gl_PointCoord - 0.5; float a = exp(-dot(c, c) * 26.0) * vA; if (a < 0.003) discard; gl_FragColor = vec4(uColor * a, a); }
 `;
 
-// ---------- sky: gradient dome with the sun's halo ----------
 function makeSky(u) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
@@ -113,7 +102,6 @@ export function startScene(stage, wrap, chapters) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 900);
 
-  // ---------- sky ----------
   const skyU = {
     uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uLow: { value: new THREE.Color() },
     uHalo: { value: new THREE.Color() }, uSunDir: { value: SUN_DIR.clone() }, uHaloAmt: { value: 1 },
@@ -133,7 +121,6 @@ export function startScene(stage, wrap, chapters) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envRT = null;
 
-  // ---------- sun: a soft sculpted ball (matcap-like core, fresnel rim), bright enough to bloom ----------
   const sunU = { uCore: { value: new THREE.Color() }, uEdge: { value: new THREE.Color() }, uPower: { value: 2 }, uTime: { value: 0 } };
   const sun = new THREE.Mesh(new THREE.SphereGeometry(9, 64, 40), new THREE.ShaderMaterial({
     uniforms: sunU, fog: false,
@@ -151,7 +138,6 @@ export function startScene(stage, wrap, chapters) {
   sun.position.copy(SUN_POS);
   scene.add(sun);
 
-  // ---------- earth: procedural continents and clouds, terminator glow, atmosphere shell ----------
   const earthU = {
     uSunDir: { value: SUN_DIR.clone() }, uTime: { value: 0 },
     uOcean: { value: new THREE.Color() }, uLand: { value: new THREE.Color() }, uCloud: { value: new THREE.Color() },
@@ -200,7 +186,6 @@ export function startScene(stage, wrap, chapters) {
   atmo.position.copy(EARTH_C);
   scene.add(earth, atmo);
 
-  // ---------- stars (night only) ----------
   const starPos = [], starA = [];
   for (let i = 0; i < 1600; i++) { const d = new THREE.Vector3().randomDirection(); if (d.y < -0.15) continue; starPos.push(...d.multiplyScalar(420).toArray()); starA.push(Math.random()); }
   const starGeo = new THREE.BufferGeometry();
@@ -218,7 +203,6 @@ export function startScene(stage, wrap, chapters) {
   stars.frustumCulled = false;
   scene.add(stars);
 
-  // ---------- lights ----------
   const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 0.3);
   const key = new THREE.DirectionalLight(0xffffff, 3);
   key.position.copy(SUN_DIR).multiplyScalar(12); key.target.position.set(0, 0, 0);
@@ -229,8 +213,6 @@ export function startScene(stage, wrap, chapters) {
   const earthshine = new THREE.DirectionalLight(0x9db7ff, 0.35); earthshine.position.set(1, -6, 2);
   scene.add(hemi, key, key.target, earthshine);
 
-  // ---------- materials ----------
-  // brushed-metal roughness map, drawn once
   const brush = document.createElement("canvas"); brush.width = brush.height = 512;
   const bx = brush.getContext("2d"); bx.fillStyle = "#7a7a7a"; bx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 2600; i++) { const y = Math.random() * 512, g = 90 + Math.random() * 90; bx.fillStyle = `rgba(${g},${g},${g},${0.15 + Math.random() * 0.35})`; bx.fillRect(0, y, 512, Math.random() * 1.4 + 0.3); }
@@ -260,7 +242,6 @@ export function startScene(stage, wrap, chapters) {
   }
   M.mirror.roughness = 0.06;
 
-  // ---------- the satellite ----------
   const sat = new THREE.Group(); scene.add(sat);
   const add = (mesh, parent = sat) => { mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 
@@ -296,7 +277,6 @@ export function startScene(stage, wrap, chapters) {
     new THREE.Vector3(-1.4, 0, 0), new THREE.Vector3(-1.18, 0, 0), new THREE.Vector3(-0.95, 0.12, 0),
     new THREE.Vector3(-0.75, 0.36, 0.05), new THREE.Vector3(0.45, 0.36, 0.05), new THREE.Vector3(0.72, 0.2, 0.02), new THREE.Vector3(1.0, 0, 0)]);
   add(new THREE.Mesh(new THREE.TubeGeometry(pipePath, 200, 0.03, 16, false), M.copper));
-  // heat: a glowing wave that travels along the pipe
   const heatU = { uTime: { value: 0 }, uHeat: { value: 0 }, uHot: { value: new THREE.Color(1.0, 0.42, 0.12) } };
   const heatGlow = new THREE.Mesh(new THREE.TubeGeometry(pipePath, 200, 0.034, 16, false), new THREE.ShaderMaterial({
     uniforms: heatU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -328,7 +308,6 @@ export function startScene(stage, wrap, chapters) {
 
   add(new THREE.Mesh(new RoundedBoxGeometry(0.6, 0.25, 0.3, 3, 0.02), M.battery)).position.set(0.1, -0.42, 0.2);
 
-  // ---------- light as particles: 48 rays, each a comet of 14 soft points with a fading tail ----------
   const N_RAYS = 48, TRAIL = 14;
   const pa = [], pb = [], ph = [], pt = [];
   for (let i = 0; i < N_RAYS; i++) {
@@ -361,7 +340,6 @@ export function startScene(stage, wrap, chapters) {
   }));
   photons.frustumCulled = false; sat.add(photons);
 
-  // ---------- dust in the sunbeam ----------
   const DUST = phone ? 450 : 900, dp = [], ds = [];
   for (let i = 0; i < DUST; i++) { dp.push(-8 + Math.random() * 15, -2.2 + Math.random() * 5, -4.5 + Math.random() * 9); ds.push(Math.random(), Math.random(), Math.random()); }
   const dustGeo = new THREE.BufferGeometry();
@@ -384,7 +362,6 @@ export function startScene(stage, wrap, chapters) {
   }));
   dust.frustumCulled = false; scene.add(dust);
 
-  // ---------- post: render, bloom, output (tone map + grain + vignette in one pass) ----------
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: weakGPU ? 0 : 2 });
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(DPR);
@@ -410,7 +387,6 @@ export function startScene(stage, wrap, chapters) {
     }`);
   composer.addPass(output);
 
-  // ---------- theme ----------
   const isDark = () => document.documentElement.classList.contains("force-dark") || (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
   const applyTheme = () => {
     const c = PALETTES[isDark() ? "dark" : "light"];
@@ -437,7 +413,6 @@ export function startScene(stage, wrap, chapters) {
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
   const mq = matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener("change", applyTheme);
 
-  // ---------- scroll choreography ----------
   const states = chapters.map((c, i) => ({ ...(SHOTS[c.shot] || SHOTS.wide), shift: c.hero ? 0 : i % 2 ? 1 : -1 }));
   const cur = { pos: v3(states[0].pos), look: v3(states[0].look) }; KEYS.forEach(k => cur[k] = states[0][k]);
   const tgt = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
@@ -467,7 +442,6 @@ export function startScene(stage, wrap, chapters) {
   };
   addEventListener("resize", resize); resize();
 
-  // ---------- adaptive resolution ----------
   // Average the real frame time; drop the render scale when frames are slow, raise it when there is headroom.
   let avg = 16.7, lastFrame = 0, lastChange = 0;
   const setDPR = d => { DPR = d; renderer.setPixelRatio(d); composer.setPixelRatio(d); resize(); };
@@ -479,7 +453,6 @@ export function startScene(stage, wrap, chapters) {
     else if (avg < 11.5 && DPR < MAX_DPR) { setDPR(Math.min(MAX_DPR, +(DPR * 1.1).toFixed(2))); lastChange = now; }
   };
 
-  // ---------- frame loop ----------
   let raf, last = performance.now(), clock = 0, running = true;
   const camOff = new THREE.Vector3();
   const frame = now => {
@@ -490,7 +463,6 @@ export function startScene(stage, wrap, chapters) {
     cur.pos.lerp(tgt.pos, ease); cur.look.lerp(tgt.look, ease);
     KEYS.forEach(k => cur[k] += (tgt[k] - cur[k]) * ease);
 
-    // camera: framing plus a slow handheld drift
     const back = innerWidth < 760 ? 1.4 : 1;
     camOff.copy(cur.pos).sub(cur.look).multiplyScalar(back);
     camera.position.copy(cur.look).add(camOff);
@@ -500,7 +472,6 @@ export function startScene(stage, wrap, chapters) {
     if (vw < 760) camera.setViewOffset(vw, vh, 0, vh * 0.17 * Math.min(1, Math.abs(cur.shift) * 2), vw, vh);
     else camera.setViewOffset(vw, vh, cur.shift * vw * 0.16, 0, vw, vh);
 
-    // satellite state
     sat.rotation.y = cur.spin * clock * 0.22;
     sat.position.y = Math.sin(clock * 0.55) * 0.025;
     M.shell.opacity = cur.body; M.shell.depthWrite = cur.body > 0.95;

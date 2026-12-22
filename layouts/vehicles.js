@@ -1,11 +1,6 @@
-/* The vehicles, modelled in code. Home goes ground, air, orbit:
- *   0  F1 car     McLaren MCL38 feel (two-tone livery, sculpted sidepods, spoon wing) in our colours
- *   1  formation   a black Phenom-style private jet in the centre, escorted by two
- *                  F-22-style fighters trailing on either side (diamond wings, gold canopies)
- *   2  rocket      stainless, Starship-style
- * Convention (same as boards.js): about 3.9 units nose to tail along x (nose at +x),
- * up is +y, width along z. Each model returns { group, parts, apart, labels }.
- */
+/* The vehicles, modelled in code. Home goes ground, air, orbit: 0 F1 car, 1 jet and two fighters in formation,
+ * 2 rocket. About 3.9 units nose to tail along x (nose at +x), up is +y, width along z.
+ * Each model returns { group, parts, apart, labels }. */
 
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -19,14 +14,12 @@ function canvasTex(w, h, draw, flip = true) {
   const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = flip; return t;
 }
-// flat outline in the x-z plane, extruded up by `t`
 function slab(points, t, bevel = 0.004) {
   const s = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z)));
   const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 });
   g.rotateX(Math.PI / 2); g.translate(0, t / 2, 0);
   return g;
 }
-// flat outline in the x-y plane, extruded across z by `t`
 function fin(points, t, bevel = 0.004) {
   const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
   const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 });
@@ -38,7 +31,7 @@ const rod = (a, b, r, mat) => {
   m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m;
 };
 const put = (m, x, y, z) => { m.position.set(x, y, z); return m; };
-const addm = (parent, m) => { parent.add(m); return m; };   // add, but return the child
+const addm = (parent, m) => { parent.add(m); return m; };
 const grp = (name, parent) => { const g = new THREE.Group(); g.name = name; parent.add(g); return g; };
 
 // loft: a smooth body through cross-sections along x.
@@ -68,7 +61,6 @@ function loft(secs, { n = 36, steps = 6, color } = {}) {
     const a = j * (n + 1) + i, b = a + n + 1;
     idx.push(a, b, a + 1, b, b + 1, a + 1);
   }
-  // end caps
   for (const [j, flip] of [[0, true], [rows.length - 1, false]]) {
     const r = rows[j], ci = pos.length / 3;
     pos.push(r.x, r.y, r.z); uv.push(j ? 1 : 0, 0.5);
@@ -82,7 +74,6 @@ function loft(secs, { n = 36, steps = 6, color } = {}) {
   g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-// a tyre: lathe of a rounded rectangle cross-section, axis along z
 function tyreGeo(R, w) {
   const pts = [], r0 = R - 0.08, k = 0.035;
   pts.push(new THREE.Vector2(r0, -w / 2));
@@ -93,7 +84,7 @@ function tyreGeo(R, w) {
 }
 
 export function buildVehicles() {
-  const livery = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });   // the lofts are wound inside out: without this only their far inner walls draw, and the body reads hollow
+  const livery = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });   // the lofts are wound inside out
   const paint = new THREE.MeshPhysicalMaterial({ color: 0x2350f0, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
   const goldPaint = new THREE.MeshPhysicalMaterial({ color: GOLD, metalness: 0.5, roughness: 0.3, clearcoat: 1 });
   const carbonTex = canvasTex(128, 128, (g, W, H) => { g.fillStyle = "#16171b"; g.fillRect(0, 0, W, H);
@@ -110,21 +101,15 @@ export function buildVehicles() {
   const dark = new THREE.MeshStandardMaterial({ color: 0x1b1c20, metalness: 0.4, roughness: 0.5 });
   const white = new THREE.MeshPhysicalMaterial({ color: 0xf4f4f1, roughness: 0.25, clearcoat: 1 });
 
-  // two-tone F1 livery: blue on top (McLaren's papaya), anthracite below, a gold pinstripe between
-  const f1Colour = (x, up) => (Math.abs(up + 0.12) < 0.045 ? cGold : up > -0.12 ? cBlue : cDark);   // stripe just below the waist, now the outside of the body shows
+  const f1Colour = (x, up) => (Math.abs(up + 0.12) < 0.045 ? cGold : up > -0.12 ? cBlue : cDark);
 
-  // ======================= F1 car: the original site car, fused with Pres's Anatomy MCL38 =======================
-  // The original car's body (nose, tub, cover, sidepods, wings, wheels) is the base. The Anatomy figure's more
-  // detailed sub-assemblies are grafted into it: halo, power unit, gearbox and crash structure, suspension corners
-  // with brakes, and the floor's fences, edge wings and diffuser. The figure is in cm (x forward, y right, z up).
   const f1 = new THREE.Group(); f1.name = "f1";
   const C = {};
-  const S = 0.0065, OX = -0.065;                       // 360 cm wheelbase -> 2.34 units, centred where the old car sat
+  const S = 0.0065, OX = -0.065;
   const toSite = (x, y, z) => [x * S + OX, z * S, -y * S];
   const line = (color, opacity) => new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
   const EDGE = { livery: line(0x01040f, 1), paint: line(0x01040f, 1), gold: line(0x2e2100, 1), carbon: line(0x0e121b, 1) };
-  const STRIPE = [37, 39];                             // pinstripe heights, cm: MCL38 splits colour over black at the sidepod shoulder
-  // look: the old car's materials (clearcoat livery, carbon weave, gold rims, titanium), on Pres's geometry
+  const STRIPE = [37, 39];
   const ds = m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };   // the figure's shells are open in places
   const metal = (color, roughness) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.95, roughness, clearcoat: 0.4, envMapIntensity: 1.4, side: THREE.DoubleSide });
   // livery: blue above, anthracite below, a gold pinstripe between, worked out per pixel from height so the line
@@ -141,7 +126,7 @@ export function buildVehicles() {
   class LiveryMaterial extends THREE.MeshPhysicalMaterial {
     constructor(p) {
       super({ color: 0xffffff, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, ...p });
-      this.stripe = [STRIPE[0] * S, STRIPE[1] * S];          // pinstripe heights in site units, kept through clone()
+      this.stripe = [STRIPE[0] * S, STRIPE[1] * S];
       this.onBeforeCompile = sh => {
     sh.uniforms.uLo = { value: this.stripe[0] }; sh.uniforms.uHi = { value: this.stripe[1] };
     sh.uniforms.uBlue = { value: cBlue }; sh.uniforms.uGold = { value: cGold }; sh.uniforms.uDark = { value: cDark };
@@ -157,10 +142,7 @@ export function buildVehicles() {
   const M = { livery: liveryMat, paint: shaded(paint), carbon: shaded(carbon), dark: shaded(anthracite), rubber: ds(rubber), rim: metal(GOLD, 0.28), gold: shaded(goldPaint),
     titanium: metal(0xb9bcc4, 0.3), steel: metal(0xd6d9de, 0.24), chrome: metal(0xffffff, 0.08),
     light: new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 1.6, side: THREE.DoubleSide }) };
-  // ---- the old car's edge work, applied to the figure's shapes ----
-  // prisms (wings, endplates, tub, floor plate...) are rebuilt as THREE.ExtrudeGeometry with the same 2-segment
-  // bevel the old car used (0.004 units ~ 0.6 cm), and big outlines get their corners filleted.
-  const BEVEL = 0.6;                                    // cm
+  const BEVEL = 0.6;
   const prismGeo = m => {
     const [o, A, U, V] = m.F, [s0, s1] = m.s, depth = s1 - s0, poly = m.p;
     let minEdge = 1e9; for (let i = 0; i < poly.length; i++) { const q = poly[(i + 1) % poly.length]; minEdge = Math.min(minEdge, Math.hypot(q[0] - poly[i][0], q[1] - poly[i][1])); }
@@ -202,13 +184,12 @@ export function buildVehicles() {
     return out;
   };
   C.floor = grp("floor", f1);
-  // floor, shaped around this car: narrow between the front wheels, widening behind them to run full width under
-  // the sidepods, cut in ahead of the rear tyres, then on between them to the diffuser
+  // narrow between the front wheels, full width under the sidepods, cut in ahead of the rear tyres
   const half = [[0.95, 0.15], [0.8, 0.19], [0.7, 0.3], [0.6, 0.46], [0.5, 0.53], [0.4, 0.56], [-0.68, 0.56], [-0.74, 0.54], [-0.8, 0.47], [-0.86, 0.43], [-1.42, 0.43], [-1.52, 0.41], [-1.6, 0.36]];
   C.floor.add(put(new THREE.Mesh(slab([...half, ...half.slice().reverse().map(([x, z]) => [x, -z])], 0.02), carbon), 0, 0.05, 0));
   for (const s of [1, -1]) {
-    C.floor.add(put(new THREE.Mesh(fin([[0.42, 0.05], [-0.68, 0.05], [-0.68, 0.09], [0.36, 0.075]], 0.01), carbon), 0, 0, s * 0.555));   // edge lip
-    C.floor.add(rod([-0.7, 0.07, s * 0.545], [-0.84, 0.07, s * 0.425], 0.006, carbon));                                                  // cut-in edge
+    C.floor.add(put(new THREE.Mesh(fin([[0.42, 0.05], [-0.68, 0.05], [-0.68, 0.09], [0.36, 0.075]], 0.01), carbon), 0, 0, s * 0.555));
+    C.floor.add(rod([-0.7, 0.07, s * 0.545], [-0.84, 0.07, s * 0.425], 0.006, carbon));
   }
   C.nose = grp("nose", f1);
   C.nose.add(new THREE.Mesh(loft([
@@ -232,7 +213,7 @@ export function buildVehicles() {
   ], { color: f1Colour, n: 120 }), livery));
   C.engineCover.add(new THREE.Mesh(fin([[-0.3, 0.58], [-1.4, 0.36], [-1.4, 0.52], [-0.38, 0.64]], 0.01), paint));
   C.engineCover.add(new THREE.Mesh(fin([[-0.38, 0.64], [-1.4, 0.52], [-1.4, 0.535], [-0.38, 0.655]], 0.012), goldPaint));
-  C.engineCover.add(put(new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.03, 0.05, 2, 0.01), anthracite), -0.02, 0.6, 0));   // T-cam
+  C.engineCover.add(put(new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.03, 0.05, 2, 0.01), anthracite), -0.02, 0.6, 0));
   for (const s of [1, -1]) {
     const k = s > 0 ? "sidepodL" : "sidepodR"; C[k] = grp(k, f1);
     C[k].add(new THREE.Mesh(loft([
@@ -276,7 +257,7 @@ export function buildVehicles() {
   C.wheelRL = grp("wheelRL", f1); C.wheelRL.add(wheel(-1.18, 0.6, 0.28));
   C.wheelRR = grp("wheelRR", f1); C.wheelRR.add(wheel(-1.18, -0.6, 0.28));
 
-  // ---- grafting: mesh a set of Anatomy parts, place them with `map` (cm -> site units) and add them to a group ----
+  // mesh a set of Anatomy parts (cm), place them with `map` and add them to a group
   const nameOf = p => p.name.split(".").slice(1).join(".");
   const pick = re => MCL38.filter(p => re.test(p.piece + "." + nameOf(p)));
   const graft = (parent, parts, map, recolour) => {
@@ -310,19 +291,14 @@ export function buildVehicles() {
       if (!mk.includes("|") && EDGE[base]) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 15), EDGE[base]));
     }
   };
-  // one uniform scale for the centre of the car: the figure's 360 cm wheelbase onto the original car's 2.23 units
+  // the figure's 360 cm wheelbase onto this car's 2.23 units
   const G = 0.0062, GX = -0.065, GY = 0.042;
   const body = (x, y, z) => [x * G + GX, z * G + GY, -y * G];
 
-  // halo: the figure's hoop, pillar and centre tee, on its three mounts, in place of the plain ring
   C.halo = grp("halo", f1);
   graft(C.halo, pick(/^halo\.|^chassis\.halo-mount/), body);
-  // power unit: the figure's V6 (crankcase, banks, cam covers, coils, plenum, turbo, MGU-H and MGU-K, exhausts,
-  // intake and HV cable) sits where the old block did, still showing through the open engine cover
   C.powerUnit = grp("powerUnit", f1);
   graft(C.powerUnit, pick(/^pu\.(?!intake)/), body, { steel: "titanium" });   // the intake is left out: the old cover has its own airbox
-  // engine cover: the figure's peaked cover (top, shoulders and side walls, with the channel between the walls and
-  // the sidepods) is laid over the engine; the old cover's tail and fin behind
   const CH = 1.15, cz = z => GY + 30 * G + (z - 30) * G * CH;   // raised 15% above the wall foot (30 cm), which stays put
   M.coverLivery = new LiveryMaterial(); M.coverLivery.stripe = [cz(37), cz(39)]; EDGE.coverLivery = EDGE.livery;
   // stretched lengthways so it starts right behind the cockpit and runs back to the rear suspension
@@ -338,11 +314,8 @@ export function buildVehicles() {
   };
   bulkhead(-25.5, [[0, 103], [-8, 101], [-35, 55], [-35, 30], [35, 30], [35, 55], [8, 101]]);
   bulkhead(-137.5, [[0, 76], [-8, 74], [-35, 58], [-35, 30], [35, 30], [35, 58], [8, 74]]);
-  // gearbox, rear crash structure and rain light close the gap between the engine and the rear wing
   C.rearWing.remove(C.rearWing.children.find(o => o.material?.isMeshBasicMaterial));   // the old floating rain light
   graft(C.chassis, pick(/^chassis\.(gearbox|crash|rain-light)$/), body);
-  // floor: the original plate and fences, painted to match the body, with the figure's front fences and
-  // edge wings, and its diffuser moved back to the plate's trailing edge
   C.floor.traverse(o => { if (!o.isMesh) return; o.material = M.paint; o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 15), EDGE.paint)); });
   graft(C.floor, pick(/^floor\.(fence|edge-wing)/), body, { carbon: "paint" });
   graft(C.floor, pick(/^floor\.diffuser/), (x, y, z) => [x * G - 0.267, z * G + 0.03, -y * G], { carbon: "paint" });
@@ -359,13 +332,10 @@ export function buildVehicles() {
       return [X + (x - cx) * G, 0.25 + (z - 36) * G, out * (Math.abs(Z) - lat)];
     });
   }
-  // ---- finish: the old body, now drawn solid, gets the same polished treatment as the grafted parts: a deep
-  // clearcoat over a more metallic, mirror-smooth paint, with the view-angle falloff so it shades like chrome ----
   const polished = new Shaded({ vertexColors: true, metalness: 0.6, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.7, side: THREE.DoubleSide });
   f1.traverse(o => { if (o.isMesh && o.material === livery) o.material = polished; });
   Object.assign(M.coverLivery, { metalness: 0.6, roughness: 0.1, clearcoatRoughness: 0.02, envMapIntensity: 1.7 });
 
-  // ---- livery: Pres's Tiger mark (from his personal card) with its orbits and stars, BE BRAVE, and gold stars ----
   f1.updateMatrixWorld(true);
   const tex = name => { const t = new THREE.TextureLoader().load(`assets/livery/${name}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const decalMat = map => new THREE.MeshPhysicalMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, metalness: 0.45, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide });   // both sides: the old lofts are wound inside out
@@ -415,7 +385,6 @@ export function buildVehicles() {
     }
   }
 
-  // tyre smoke: soft noisy puffs from the rear contact patches that grow, turn, rise and thin out
   const puffTex = canvasTex(128, 128, (g, W) => {
     g.clearRect(0, 0, W, W);
     for (let i = 0; i < 26; i++) {                       // overlapping soft blobs make an uneven, cloudy disc
@@ -472,7 +441,7 @@ export function buildVehicles() {
     for (let i = 0; i < SMOKE; i++) if (smLife[i] > 0) {
       smLife[i] = Math.max(0, smLife[i] - dt * smRate[i]);
       const j = i * 3, q = smSeed[i] * 20;
-      smVel[j] *= drag; smVel[j + 2] *= drag; smVel[j + 1] = smVel[j + 1] * drag + 0.12 * dt;   // slows down, keeps rising
+      smVel[j] *= drag; smVel[j + 2] *= drag; smVel[j + 1] = smVel[j + 1] * drag + 0.12 * dt;
       smPos[j] += smVel[j] * dt; smPos[j + 1] += smVel[j + 1] * dt + 0.02 * Math.sin(t * 3 + q) * dt;
       smPos[j + 2] += smVel[j + 2] * dt + 0.03 * Math.sin(t * 2.3 + q) * dt;
     }
@@ -488,7 +457,6 @@ export function buildVehicles() {
     powerUnit: ["powerUnit", [-0.72, 0.42, 0.1]], floor: ["floor", [-0.3, 0.06, 0.56]], rearWing: ["rearWing", [-1.68, 0.8, 0.3]], tyres: ["wheelRL", [-1.18, 0.42, 0.74]],
   };
 
-  // ======================= private jet (black, Phenom-style) =======================
   const jet = new THREE.Group(); jet.name = "jet";
   const J = {};
   const jetPaint = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04 });
@@ -501,7 +469,6 @@ export function buildVehicles() {
   ];
   J.fuselage = grp("fuselage", jet);
   J.fuselage.add(new THREE.Mesh(loft(fuseSecs, { n: 40, color: jetColour }), jetPaint));
-  // windscreen and round cabin windows with bright rims, as on the reference photo
   const ws = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, -0.9, 1.8, 0.55, 0.5), glass); ws.scale.set(0.2, 0.2, 0.2); ws.position.set(1.42, 0.07, 0); ws.rotation.z = -0.35; J.fuselage.add(ws);
   const winGeo = new THREE.CircleGeometry(0.038, 20), rimGeo = new THREE.TorusGeometry(0.04, 0.007, 6, 24);
   for (const s of [1, -1]) for (let k = 0; k < 6; k++) {
@@ -534,7 +501,6 @@ export function buildVehicles() {
   J.tail.add(new THREE.Mesh(fin([[-1.88, 0.86], [-2.08, 0.86], [-2.08, 0.89], [-1.88, 0.89]], 0.032), goldPaint));
   const jetApart = { fuselage: [0, 0, 0], wings: [0, -0.5, 0], engines: [0, 0.35, 0], tail: [-0.4, 0.35, 0] };
 
-  // ======================= two fighters (F-22-style) in formation =======================
   const camo = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.55 });
   const camoA = new THREE.Color(0xa6abb1), camoB = new THREE.Color(0x8c9198);
   const camoColour = (x, up, side) => (Math.sin(x * 3.2 + side * 2.2 + up) > 0.55 ? camoB : camoA);
@@ -556,15 +522,12 @@ export function buildVehicles() {
       const intake = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.12, 0.1, 2, 0.02), wingMat); intake.position.set(0.12, -0.01, s * 0.27); f.add(intake);
       addm(f, put(new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.1), nozzle), 0.291, -0.01, s * 0.27)).rotation.y = Math.PI / 2;
       f.add(put(new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.08, 0.12, 2, 0.015), nozzle), -1.26, 0.0, s * 0.1));
-      // roundel in our colours
       addm(f, put(new THREE.Mesh(new THREE.CircleGeometry(0.07, 24), new THREE.MeshBasicMaterial({ color: BLUE })), -0.55, 0.013, s * 0.72)).rotation.x = -Math.PI / 2;
       addm(f, put(new THREE.Mesh(new THREE.RingGeometry(0.07, 0.085, 24), new THREE.MeshBasicMaterial({ color: GOLD })), -0.55, 0.013, s * 0.72)).rotation.x = -Math.PI / 2;
     }
     return f;
   };
-  // the formation: private jet leads in the centre, the two fighters trail it, one on each side
   const flight = new THREE.Group(); flight.name = "formation";
-  // speed streaks: thin crossed ribbons trailing wingtips and exhausts, dashes running backwards
   const streakMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: { uT: { value: 0 }, uColor: { value: new THREE.Color(1, 1, 1) }, uA: { value: 0.75 } },
@@ -594,7 +557,7 @@ export function buildVehicles() {
   let stretch = 1;
   const flightTick = (dt, motion, now) => {
     const target = 1 + Math.min(2.6, motion * 3.2);
-    stretch += (target - stretch) * (target > stretch ? 1 - Math.pow(0.02, dt) : 1 - Math.pow(0.45, dt));   // quick to grow, slow to settle
+    stretch += (target - stretch) * (target > stretch ? 1 - Math.pow(0.02, dt) : 1 - Math.pow(0.45, dt));
     const t = now / 1000;
     streakMeshes.forEach(m => { const k = m.userData.k, b = m.userData.base;
       m.scale.x = stretch * (1 + 0.1 * Math.sin(t * 2.3 + k * 1.7));
@@ -605,7 +568,6 @@ export function buildVehicles() {
   FL.jet.add(jet); FL.escortL.add(escortL); FL.escortR.add(escortR);
   const flightApart = { jet: [0.3, 0, 0], escortL: [-0.3, 0, 0.45], escortR: [-0.3, 0, -0.45] };
 
-  // ======================= rocket (stainless, Starship-style) =======================
   const rocket = new THREE.Group(); rocket.name = "rocket";
   const R = {};
   const rp = [];
@@ -618,8 +580,8 @@ export function buildVehicles() {
   }
   const tiles = canvasTex(1024, 1024, (g, W, H) => {
     g.fillStyle = "#cfd2d7"; g.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += 64) { g.fillStyle = "rgba(0,0,0,.06)"; g.fillRect(0, y, W, 2); }        // steel rings
-    g.fillStyle = "#15161a"; g.fillRect(W * 0.12, 0, W * 0.26, H);                                     // heat shield on one side
+    for (let y = 0; y < H; y += 64) { g.fillStyle = "rgba(0,0,0,.06)"; g.fillRect(0, y, W, 2); }
+    g.fillStyle = "#15161a"; g.fillRect(W * 0.12, 0, W * 0.26, H);
     g.fillStyle = "#1A3FD6"; g.fillRect(W * 0.55, H * 0.12, W * 0.3, H * 0.03); g.fillStyle = "#E5BE01"; g.fillRect(W * 0.55, H * 0.16, W * 0.3, H * 0.008);
     g.save(); g.translate(W * 0.7, H * 0.5); g.rotate(Math.PI / 2); g.fillStyle = "#15161a"; g.font = `900 ${H * 0.07}px Archivo, Arial Black, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TIGER", 0, 0); g.restore();
   });
@@ -674,5 +636,4 @@ export function buildVehicles() {
   };
 }
 
-// a fresh, standalone F1 car for the inspector (its own materials and geometry)
 export function buildF1() { return buildVehicles().models[0]; }

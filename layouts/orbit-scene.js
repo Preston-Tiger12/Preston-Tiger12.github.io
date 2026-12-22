@@ -29,7 +29,7 @@ const KEYS = ["x", "y", "s", "rx", "ry", "rz", "ex", "m", "fx", "spin"];
 export const POSE = { x: 0, y: 0, s: 0.5, rx: 0.35, ry: -0.6, rz: 0, ex: 0, m: 0, fx: 0, spin: 0 };
 const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
 
-let inst = null;   // one scene for the whole visit
+let inst = null;
 export function orbit() { return inst || (inst = create()); }
 
 function create() {
@@ -58,16 +58,15 @@ function create() {
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   camera.position.set(0, 0, 10);
 
-  // ---------- studio: env map with soft boxes; colours follow the theme ----------
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envRT = null;
   const buildEnv = dark => {
     const env = new THREE.Scene();
     env.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.MeshBasicMaterial({ color: dark ? 0x2a3350 : 0xa9acb3, side: THREE.BackSide })));
     const box = (w, h, pos, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); env.add(m); };
-    box(18, 8, [8, 14, 10], 0xffffff, dark ? 3.4 : 3.6);         // overhead
-    box(6, 16, [-16, 2, 4], dark ? 0x7d95ff : 0xdfe6ff, dark ? 1.5 : 2.4);   // blue strip, left
-    box(8, 5, [12, -3, -10], dark ? 0xffc533 : 0xffe7a8, 2.2);  // gold kicker, behind right
+    box(18, 8, [8, 14, 10], 0xffffff, dark ? 3.4 : 3.6);
+    box(6, 16, [-16, 2, 4], dark ? 0x7d95ff : 0xdfe6ff, dark ? 1.5 : 2.4);
+    box(8, 5, [12, -3, -10], dark ? 0xffc533 : 0xffe7a8, 2.2);
     box(40, 14, [0, -14, 0], dark ? 0x05070d : 0x26282e, 1);   // dark floor: gives metals a horizon line
     envRT?.dispose(); envRT = pmrem.fromScene(env, 0.04); scene.environment = envRT.texture;
   };
@@ -76,7 +75,6 @@ function create() {
   const mouseLight = new THREE.PointLight(0xffc533, 0, 14, 1.6); mouseLight.position.set(0, 2, 4);
   scene.add(key, mouseLight);
 
-  // ---------- the models ----------
   const B = buildBoards(), V = buildVehicles();
   const pick = (obj, keys) => Object.fromEntries(keys.map(k => [k, obj[k]]));
   const MODELS = [
@@ -90,7 +88,6 @@ function create() {
   for (const M of MODELS) { roll.add(M.group); M.home = {}; for (const k in M.apart) M.home[k] = M.parts[k].position.clone(); }
   const LAST = MODELS.length - 1;
 
-  // ---------- poses ----------
   const cur = { ...POSE, x: -2.4 }, tgt = { ...POSE };   // the first model drives in from the left
   const lastPose = { x: cur.x, y: cur.y }; let lastScroll = scrollY, motion = 0;
   let anchors = [];   // [{ y: () => scrollY where this pose is exact, pose }]
@@ -117,7 +114,6 @@ function create() {
     return anchors[anchors.length - 1].pose;
   };
 
-  // ---------- theme ----------
   let dark = null;
   const applyTheme = () => {
     const d = isDark(); if (d === dark) return; dark = d;
@@ -130,7 +126,6 @@ function create() {
   const themeObs = new MutationObserver(applyTheme);
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-  // ---------- size ----------
   let W = 0, H = 0, halfH = 0, halfW = 0;
   const resize = () => {
     W = innerWidth; H = innerHeight;
@@ -142,7 +137,6 @@ function create() {
   resize();
   addEventListener("resize", resize);
 
-  // ---------- labels: screen positions of each part's label point ----------
   const tmp = new THREE.Vector3();
   const screenOf = (mi, name) => {
     const M = MODELS[mi], at = M?.labels[name]; if (!at) return null;
@@ -150,7 +144,6 @@ function create() {
     return { x: (tmp.x + 1) / 2 * W, y: (1 - tmp.y) / 2 * H };
   };
 
-  // ---------- frame loop ----------
   const hooks = new Set();
   let last = performance.now(), raf = 0, visible = true, acc = 0, frames = 0, cool = 0;
   const frame = now => { raf = requestAnimationFrame(frame); draw(now); };
@@ -200,7 +193,6 @@ function create() {
     renderer.render(scene, camera);
     hooks.forEach(h => h(screenOf, cur));
 
-    // adapt resolution to the GPU
     if (dt < 0.04) { acc += dt; frames++; }   // ignore throttled frames (background tabs)
     if (acc > 1 && frames) { const ms = acc / frames * 1000; acc = 0; frames = 0;
       if (cool > 0) cool--; else if (ms > 20 && DPR > MIN_DPR) { DPR = Math.max(MIN_DPR, DPR - 0.15); renderer.setPixelRatio(DPR); renderer.setSize(W, H, false); cool = 2; }

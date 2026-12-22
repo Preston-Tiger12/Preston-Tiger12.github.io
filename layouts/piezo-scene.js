@@ -50,13 +50,12 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
   scene.background = new THREE.Color(0x0b0d18);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 200);
 
-  // ---------- studio lighting: an env map with two soft boxes, plus a shadowing key ----------
   const envScene = new THREE.Scene();
   envScene.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.MeshBasicMaterial({ color: 0x1a1d33, side: THREE.BackSide })));
   const box = (w, h, pos, c) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(3), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); envScene.add(m); };
-  box(16, 7, [10, 14, 12], 0xfff1e0);       // warm overhead softbox
-  box(10, 14, [-16, 4, -6], 0x9db8ff);      // cool rim
-  box(30, 3, [0, -12, 10], 0xff9f2e);       // a low amber strip for the brass and copper
+  box(16, 7, [10, 14, 12], 0xfff1e0);
+  box(10, 14, [-16, 4, -6], 0x9db8ff);
+  box(30, 3, [0, -12, 10], 0xff9f2e);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envRT = pmrem.fromScene(envScene, 0.03); scene.environment = envRT.texture;
 
@@ -67,7 +66,6 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
   key.target.position.set(2.5, 0, 0);
   scene.add(key, key.target, new THREE.HemisphereLight(0x8fa3d6, 0x1a1420, 0.35));
 
-  // ---------- materials ----------
   const HDR_CAP = "24.0";
   const cap = m => { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { prev && prev(sh, r); sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(" + HDR_CAP + "));"); }; return m; };
   const bendU = { uAmp: { value: 0 } };
@@ -95,14 +93,12 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
   const parts = {};   // part id -> meshes (for highlight and picking)
   const tag = (mesh, id) => { mesh.userData.part = id; (parts[id] ||= []).push(mesh); mesh.castShadow = true; mesh.receiveShadow = true; return mesh; };
 
-  // ---------- the machine it is bonded to ----------
   const machine = new THREE.Group(); scene.add(machine);
   const housing = new THREE.Mesh(new RoundedBoxGeometry(6, 12, 14, 4, 0.25), M.paint); housing.position.set(-3, -1, 0); housing.receiveShadow = true; machine.add(housing);
   for (let i = 0; i < 9; i++) { const fin = new THREE.Mesh(new RoundedBoxGeometry(5.4, 0.18, 1.0, 2, 0.06), M.steelDark); fin.position.set(-3, -5.6 + i * 1.3, 7.4); fin.castShadow = fin.receiveShadow = true; machine.add(fin); }
   const pad = new THREE.Mesh(new RoundedBoxGeometry(0.12, 6, 6, 2, 0.04), M.steelDark); pad.position.set(0.06, 0, 0); pad.receiveShadow = true; machine.add(pad);
   for (const [y, z] of [[2.6, 2.6], [2.6, -2.6], [-2.6, 2.6], [-2.6, -2.6]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 6), M.stainless); b.rotation.z = Math.PI / 2; b.position.set(0.18, y, z); machine.add(b); }
 
-  // ---------- the harvester (built in place, so object space = scene space) ----------
   const dev = new THREE.Group(); scene.add(dev);
   const base = tag(new THREE.Mesh(new RoundedBoxGeometry(0.8, 4, 4, 3, 0.05), M.base), "base"); base.position.set(0.12 + 0.4, 0, 0); dev.add(base);
   const glue = new THREE.Mesh(new THREE.BoxGeometry(0.03, 3.8, 3.8), M.epoxy); glue.position.set(0.13, 0, 0); dev.add(glue);
@@ -120,7 +116,6 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
   const mass = tag(new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.15, 3, 2, 0.02), M.brass), "mass"); mass.position.set(0, 0.095, 0); massG.add(mass);
   massG.position.set(BEAM_X + LEN - 0.75, 0, 0);
 
-  // twisted pair from the electrodes at the root down to the PCB corner
   const wirePath = new THREE.CatmullRomCurve3([
     new THREE.Vector3(BEAM_X + 0.25, 0.06, 0.3), new THREE.Vector3(BEAM_X + 0.15, 0.35, 0.9), new THREE.Vector3(BEAM_X + 0.1, -0.4, 1.5),
     new THREE.Vector3(BEAM_X + 0.05, -1.6, 1.7), new THREE.Vector3(BEAM_X + 0.02, -2.25, 1.75)]);
@@ -133,7 +128,6 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
   tag(new THREE.Mesh(strand(0), M.copper), "wires"); tag(new THREE.Mesh(strand(Math.PI), M.copper2), "wires");
   parts.wires.forEach(w => dev.add(w));
 
-  // ---------- charge: soft sparks running down the wires when the PZT is producing ----------
   const N_SP = 40, spU = { uTime: { value: 0 }, uAmt: { value: 0 }, uPR: { value: DPR }, uColor: { value: new THREE.Color(0.55, 0.85, 1.0).multiplyScalar(2.2) } };
   const spPos = []; for (let i = 0; i < N_SP; i++) { const p = wirePath.getPointAt(i / N_SP); spPos.push(p.x, p.y, p.z); }
   // positions are baked along the path; the shader just slides a bright band along them
@@ -149,7 +143,6 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
   }));
   sparks.frustumCulled = false; dev.add(sparks);
 
-  // ---------- post: render, bloom, output (tone map + grain + vignette) ----------
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: weakGPU ? 2 : 4 });
   const composer = new EffectComposer(renderer, rt); composer.setPixelRatio(DPR);
   composer.addPass(new RenderPass(scene, camera));
@@ -170,7 +163,6 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
   Object.values(PART_MATS).flat().forEach(m => m.emissive.setRGB(1, 0.62, 0.2));
   const hl = Object.fromEntries(Object.keys(PART_MATS).map(k => [k, 0]));
 
-  // ---------- camera and controls ----------
   const controls = new OrbitControls(camera, renderer.domElement);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, enableZoom: false, enablePan: false, rotateSpeed: 0.6, minPolarAngle: 0.25, maxPolarAngle: 2.1 });
   camera.position.set(...VIEWS[""][0]); controls.target.set(...VIEWS[""][1]);
@@ -194,7 +186,6 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
     onPick(hit ? hit.object.userData.part : "");
   });
 
-  // ---------- sizing and adaptive resolution ----------
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); composer.setSize(w, h);
@@ -211,7 +202,6 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
     renderer.setPixelRatio(DPR); composer.setPixelRatio(DPR); resize(); lastChange = now;
   };
 
-  // ---------- frame loop (only while the workbench is on screen) ----------
   let visible = true, running = true, raf = 0, last = performance.now(), clock = 0;
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && running && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }, { threshold: 0.01 });
   io.observe(stageEl);
@@ -221,10 +211,8 @@ export function startPiezoScene(host, stageEl, st, step, onPick) {
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now; if (!reduced) clock += dt;
     step(reduced ? 0 : dt);
 
-    // bending and the proof mass riding on the tip
     bendU.uAmp.value = st.disp;
     massG.position.y = st.disp * shape(MASS_U) + ex.mass; massG.rotation.z = Math.atan(st.disp * slope(MASS_U));
-    // exploded view: layers lift apart
     const k = 1 - Math.pow(0.002, dt), E = st.explode ? 1 : 0;
     ex.pzt += (E * 0.55 - ex.pzt) * k; ex.el += (E * 0.95 - ex.el) * k; ex.mass += (E * 1.6 - ex.mass) * k; ex.beam += (E * 0.7 - ex.beam) * k;
     beamG.position.x = ex.beam; massG.position.x = BEAM_X + LEN - 0.75 + ex.beam;
