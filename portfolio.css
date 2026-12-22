@@ -250,6 +250,7 @@ html,body,*{scrollbar-width:none}
 ::-webkit-scrollbar{display:none}
 .insp{position:fixed;inset:0;z-index:70;background:var(--ground);transition:opacity .35s var(--ease)}
 .insp.closing{opacity:0;pointer-events:none}
+.insp > .space{display:block}
 .insp .insp-panel,.insp .insp-close,.insp .insp-actions{opacity:0;transform:translateY(10px);transition:opacity .4s,transform .5s var(--ease)}
 .insp.on .insp-panel,.insp.on .insp-close,.insp.on .insp-actions{opacity:1;transform:none}
 html.insp-open,html.insp-open body{overflow:hidden}

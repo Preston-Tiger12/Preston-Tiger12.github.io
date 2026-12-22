@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { buildF1 } from "./vehicles.js";
 import { FACTS } from "./mcl38.js";
+import { makeFloor } from "./floor.js";
+import { skyMarkup } from "./space.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
@@ -134,6 +136,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   const el = document.createElement("div");
   el.className = "insp"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Inspect the car in 3D"); el.dataset.lenisPrevent = "";
   el.innerHTML = `
+    ${isDark() ? `<div class="space" aria-hidden="true">${skyMarkup()}</div>` : ""}
     <div class="insp-stage"></div>
     <aside class="insp-panel glass">
       <p class="hx-label">Inspect · F1 car</p>
@@ -149,14 +152,15 @@ export function openInspector(parts, focusId, hooks = {}) {
   hooks.onOpen?.();
 
   const stage = el.querySelector(".insp-stage");
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping;
   stage.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   const ground = getComputedStyle(document.documentElement).getPropertyValue("--ground").trim() || "#070B19";
-  scene.background = new THREE.Color(ground);
   const dark = isDark();
+  if (!dark) scene.background = new THREE.Color(ground);   // dark: transparent, over the night sky
 
   const env = new THREE.Scene();
   env.add(new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.MeshBasicMaterial({ color: dark ? 0x2a3350 : 0xa9acb3, side: THREE.BackSide })));
@@ -181,7 +185,9 @@ export function openInspector(parts, focusId, hooks = {}) {
   explodeBtn.onclick = () => { exTarget = exTarget ? 0 : 1; explodeBtn.setAttribute("aria-pressed", exTarget === 1); explodeBtn.textContent = exTarget ? "Assemble" : "Explode view"; };
   car.group.traverse(o => { if (o.isMesh || o.isLineSegments) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
   scene.add(car.group);
-  const grid = new THREE.GridHelper(8, 32, dark ? 0x3a4060 : 0xb8bbc2, dark ? 0x1a1e2e : 0xd8dade); grid.position.y = -1.05; scene.add(grid);
+  if (!dark) { const grid = new THREE.GridHelper(8, 32, 0xb8bbc2, 0xd8dade); grid.position.y = -1.05; scene.add(grid); }
+  const floor = makeFloor({ radius: 3.4, reflect: innerWidth >= 760 });
+  floor.position.y = -0.403; scene.add(floor);
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
   camera.position.set(4.6, 2.6, 5.2);
@@ -228,7 +234,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   });
 
   let raf = 0, last = performance.now(), compiled = false;
-  renderer.compileAsync(scene, camera).catch(() => {}).then(() => { compiled = true; });
+  Promise.all([renderer.compileAsync(scene, camera), floor.userData.precompile(renderer, car.group, camera, scene)]).catch(() => {}).then(() => { compiled = true; });
   const ease = t => 1 - Math.pow(1 - t, 3);
   const loop = now => {
     raf = requestAnimationFrame(loop);
@@ -239,6 +245,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     flow.group.visible = flowOn && ex < 0.98;
     flow.mat.uniforms.uA.value = (1 - e) * (1 - e) * (selected ? 0.35 : 1);
     flow.mat.uniforms.uT.value = now / 1000;
+    floor.userData.set(1 - 0.75 * e, dark, now / 1000);
     if (fly) { const k = Math.min(1, (now - fly.t0) / 900), e = ease(k);
       controls.target.lerpVectors(fly.fromT, fly.toT, e); camera.position.lerpVectors(fly.fromP, fly.toP, e); if (k >= 1) fly = null; }
     controls.update();
@@ -263,7 +270,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     // free the GPU only once the overlay has faded: a canvas whose context is dropped paints white
     setTimeout(() => {
       controls.dispose(); envRT.dispose(); pmrem.dispose();
-      flow.group.children.forEach(m => m.geometry.dispose()); flow.mat.dispose();
+      flow.group.children.forEach(m => m.geometry.dispose()); flow.mat.dispose(); floor.geometry.dispose(); floor.dispose?.();
       car.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
       el.remove(); renderer.dispose(); renderer.forceContextLoss?.();
     }, 380);

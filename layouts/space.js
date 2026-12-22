@@ -35,16 +35,21 @@ function arc(cx, cy, r, a0, a1, marker) {
   return s + `<circle class="mk" cx="${f(cx + Math.cos(t) * r)}" cy="${f(cy + Math.sin(t) * r)}" r="4"/>`;
 }
 
+let markup = "";
+// the sky as markup, built once (the inspector reuses it as its backdrop)
+export function skyMarkup() {
+  const svg = (cls, body) => `<svg class="${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMin slice">${body}</svg>`;
+  return markup ||= svg("sp-far", `<g fill="#cdd3f5">${dots(170, 0.5, 1.2, 0.2, 0.6)}</g>`) +
+    svg("sp-arcs", `<g stroke="#c9cfe8" stroke-width="1.1" opacity=".22">${arc(1720, 1040, 1020, 196, 262, 232)}${arc(-260, 1500, 760, 286, 318, 300)}</g>
+      <g fill="none" stroke="#c9cfe8" stroke-width="1.2" opacity=".35" transform="translate(800 1180)"><ellipse rx="34" ry="9"/><circle r="12"/></g>`) +
+    svg("sp-near", `<g fill="#fff">${dots(45, 1, 1.9, 0.35, 0.85)}${sparkles(11)}</g>`);
+}
+
 export function mountSpace() {
   if (document.querySelector(".space")) return;
   const el = document.createElement("div");
   el.className = "space"; el.setAttribute("aria-hidden", "true");
-  const svg = (cls, body) => `<svg class="${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMin slice">${body}</svg>`;
-  el.innerHTML =
-    svg("sp-far", `<g fill="#cdd3f5">${dots(170, 0.5, 1.2, 0.2, 0.6)}</g>`) +
-    svg("sp-arcs", `<g stroke="#c9cfe8" stroke-width="1.1" opacity=".22">${arc(1720, 1040, 1020, 196, 262, 232)}${arc(-260, 1500, 760, 286, 318, 300)}</g>
-      <g fill="none" stroke="#c9cfe8" stroke-width="1.2" opacity=".35" transform="translate(800 1180)"><ellipse rx="34" ry="9"/><circle r="12"/></g>`) +
-    svg("sp-near", `<g fill="#fff">${dots(45, 1, 1.9, 0.35, 0.85)}${sparkles(11)}</g>`);
+  el.innerHTML = skyMarkup();
   document.body.prepend(el);
   if (reduced) return;
   const layers = [[el.querySelector(".sp-far"), 6], [el.querySelector(".sp-arcs"), 12], [el.querySelector(".sp-near"), 22]];
