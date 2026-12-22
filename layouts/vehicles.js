@@ -118,14 +118,29 @@ export function buildVehicles() {
   const C = {};
   const S = 0.0065, OX = -0.065;                       // 360 cm wheelbase -> 2.34 units, centred where the old car sat
   const toSite = (x, y, z) => [x * S + OX, z * S, -y * S];
+  const STRIPE = [23, 25.5];                           // pinstripe heights, cm
   // look: the old car's materials (clearcoat livery, carbon weave, gold rims, titanium), on Pres's geometry
   const ds = m => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };   // the figure's shells are open in places
   const metal = (color, roughness) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.95, roughness, clearcoat: 0.4, envMapIntensity: 1.4, side: THREE.DoubleSide });
-  const M = { livery: ds(livery), carbon: ds(carbon), dark: ds(anthracite), rubber: ds(rubber), rim: metal(GOLD, 0.28), gold: ds(goldPaint),
+  // livery: blue above, anthracite below, a gold pinstripe between, worked out per pixel from height so the line
+  // stays crisp on big flat faces (vertex colours would smear it across the triangles)
+  // a subclass so the stripe survives material.clone() (the 3D inspector clones every material)
+  class LiveryMaterial extends THREE.MeshPhysicalMaterial {
+    constructor(p) {
+      super({ color: 0xffffff, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, ...p });
+      this.onBeforeCompile = sh => {
+    sh.uniforms.uLo = { value: STRIPE[0] * S }; sh.uniforms.uHi = { value: STRIPE[1] * S };
+    sh.uniforms.uBlue = { value: cBlue }; sh.uniforms.uGold = { value: cGold }; sh.uniforms.uDark = { value: cDark };
+    sh.vertexShader = "varying float vH;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vH = position.y;");
+    sh.fragmentShader = "uniform float uLo, uHi; uniform vec3 uBlue, uGold, uDark; varying float vH;\n" + sh.fragmentShader.replace("#include <color_fragment>",
+      "#include <color_fragment>\n float aa = fwidth(vH);\n vec3 lv = mix(uDark, uGold, smoothstep(uLo - aa, uLo + aa, vH));\n lv = mix(lv, uBlue, smoothstep(uHi - aa, uHi + aa, vH));\n diffuseColor.rgb *= lv;");
+  };
+    }
+  }
+  const liveryMat = new LiveryMaterial();
+  const M = { livery: liveryMat, paint: ds(paint), carbon: ds(carbon), dark: ds(anthracite), rubber: ds(rubber), rim: metal(GOLD, 0.28), gold: ds(goldPaint),
     titanium: metal(0xb9bcc4, 0.3), steel: metal(0xd6d9de, 0.24), chrome: metal(0xffffff, 0.08),
     light: new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff1a1a, emissiveIntensity: 1.6, side: THREE.DoubleSide }) };
-  // two-tone livery like the old car: blue above, anthracite below, a thin gold pinstripe between (heights in cm)
-  const STRIPE = [23, 25.5];
   const groupOf = p => {
     const n = p.name.split(".").slice(1).join(".");
     const corner = (n.match(/-(FR|FL|RR|RL)(#|$)/) || [])[1];
@@ -139,20 +154,64 @@ export function buildVehicles() {
     if (p.piece === "sidepods") return n.startsWith("cover") ? "engineCover" : null;   // pods split by side below
     return "chassis";
   };
-  const buckets = {};                                   // group -> material -> { pos, nor, col }
-  for (const p of meshParts(MCL38, { around: 32, tyreAround: 56, BR: 10, BC: 18 })) {
-    if (!p.pos.length || groupOf(p) === "skip") continue;
-    const n = p.name.split(".").slice(1).join(".").replace(/#\d+$/, "");
-    const mk = p.mat, g0 = groupOf(p), P = p.pos, N = p.nor;
-    for (let i = 0; i < P.length; i += 9) {
-      const side = (P[i + 1] + P[i + 4] + P[i + 7]) / 3;
-      const g = g0 || (side < 0 ? "sidepodL" : "sidepodR");
-      const k = (buckets[g] ||= {})[mk] ||= { pos: [], nor: [], col: [] };
-      for (let v = 0; v < 3; v++) { const j = i + v * 3;
-        k.pos.push(...toSite(P[j], P[j + 1], P[j + 2]));
-        k.nor.push(N[j], N[j + 2], -N[j + 1]);
-        const z = P[j + 2], c = z > STRIPE[1] ? cBlue : z > STRIPE[0] ? cGold : cDark;
-        k.col.push(c.r, c.g, c.b); }
+  // ---- the old car's edge work, applied to the figure's shapes ----
+  // prisms (wings, endplates, tub, floor plate...) are rebuilt as THREE.ExtrudeGeometry with the same 2-segment
+  // bevel the old car used (0.004 units ~ 0.6 cm), and big outlines get their corners filleted.
+  const BEVEL = 0.6;                                    // cm
+  const prismGeo = m => {
+    const [o, A, U, V] = m.F, [s0, s1] = m.s, depth = s1 - s0, poly = m.p;
+    let minEdge = 1e9; for (let i = 0; i < poly.length; i++) { const q = poly[(i + 1) % poly.length]; minEdge = Math.min(minEdge, Math.hypot(q[0] - poly[i][0], q[1] - poly[i][1])); }
+    const bevel = Math.min(BEVEL, depth * 0.25, minEdge * 0.2);
+    const sh = new THREE.Shape(), fillet = minEdge > 12 ? Math.min(4, minEdge * 0.25) : 0;
+    poly.forEach((p, i) => {
+      if (!fillet) { i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]); return; }
+      const pr = poly[(i + poly.length - 1) % poly.length], nx = poly[(i + 1) % poly.length];
+      const toward = (q, d) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * d / l, p[1] + (q[1] - p[1]) * d / l]; };
+      const a1 = toward(pr, fillet), a2 = toward(nx, fillet);
+      i ? sh.lineTo(...a1) : sh.moveTo(...a1); sh.quadraticCurveTo(p[0], p[1], ...a2);
+    });
+    const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(depth - 2 * bevel, 0.01), bevelEnabled: bevel > 0.05, bevelThickness: bevel, bevelSize: bevel * 0.6, bevelSegments: 2, curveSegments: 6 });
+    if (g.index) g.copy(g.toNonIndexed());
+    g.translate(0, 0, bevel);
+    const mtx = new THREE.Matrix4().makeBasis(new THREE.Vector3(...U), new THREE.Vector3(...V), new THREE.Vector3(...A)).setPosition(new THREE.Vector3(...o).addScaledVector(new THREE.Vector3(...A), s0));
+    g.applyMatrix4(mtx);
+    const pos = g.attributes.position.array, nor = g.attributes.normal.array;
+    if (mtx.determinant() < 0) for (let i = 0; i < pos.length; i += 9) for (const arr of [pos, nor]) for (let k = 0; k < 3; k++) { const t = arr[i + 3 + k]; arr[i + 3 + k] = arr[i + 6 + k]; arr[i + 6 + k] = t; }
+    return { pos, nor };
+  };
+  // polys (sidepods, nose, engine cover) keep their exact shape; their normals are smoothed across shallow
+  // folds (under 35 degrees) the way the old car's lofts were, while real creases stay sharp
+  const creased = (pos, nor, deg = 35) => {
+    const cos = Math.cos(deg * Math.PI / 180), key = i => `${Math.round(pos[i] * 10)},${Math.round(pos[i + 1] * 10)},${Math.round(pos[i + 2] * 10)}`;
+    const fn = [], at = new Map();
+    for (let i = 0; i < pos.length; i += 9) {
+      const e1 = [pos[i + 3] - pos[i], pos[i + 4] - pos[i + 1], pos[i + 5] - pos[i + 2]], e2 = [pos[i + 6] - pos[i], pos[i + 7] - pos[i + 1], pos[i + 8] - pos[i + 2]];
+      const c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(...c) || 1;
+      fn.push(c.map(v => v / l));
+      for (let v = 0; v < 3; v++) { const k = key(i + v * 3); (at.get(k) || at.set(k, []).get(k)).push(i / 9); }
+    }
+    const out = new Float32Array(nor.length);
+    for (let i = 0; i < pos.length; i += 3) {
+      const f = fn[Math.floor(i / 9)], s = [0, 0, 0];
+      for (const j of at.get(key(i))) { const g = fn[j]; if (g[0] * f[0] + g[1] * f[1] + g[2] * f[2] >= cos) { s[0] += g[0]; s[1] += g[1]; s[2] += g[2]; } }
+      const l = Math.hypot(...s) || 1; out[i] = s[0] / l; out[i + 1] = s[1] / l; out[i + 2] = s[2] / l;
+    }
+    return out;
+  };
+  const buckets = {};                                   // group -> material -> { pos, nor }
+  for (const part of MCL38) {
+    if (groupOf(part) === "skip") continue;
+    const pieces = [];
+    for (const m of part.meshes) {
+      if (m.k === "prism") pieces.push(prismGeo(m));
+      else { const [r] = meshParts([{ ...part, meshes: [m] }], { around: 32, tyreAround: 56, BR: 10, BC: 18 });
+        pieces.push({ pos: r.pos, nor: m.k === "poly" ? creased(r.pos, r.nor) : r.nor }); }
+    }
+    const g0 = groupOf(part), mk = part.mat;
+    for (const { pos: P, nor: N } of pieces) for (let i = 0; i < P.length; i += 9) {
+      const g = g0 || ((P[i + 1] + P[i + 4] + P[i + 7]) / 3 < 0 ? "sidepodL" : "sidepodR");
+      const k = (buckets[g] ||= {})[mk] ||= { pos: [], nor: [] };
+      for (let v = 0; v < 3; v++) { const j = i + v * 3; k.pos.push(...toSite(P[j], P[j + 1], P[j + 2])); k.nor.push(N[j], N[j + 2], -N[j + 1]); }
     }
   }
   const WHEEL = {}, BOX = {};
@@ -172,7 +231,7 @@ export function buildVehicles() {
       const pos = new Float32Array(k.pos); for (let i = 0; i < pos.length; i += 3) { pos[i] -= centre[0]; pos[i + 1] -= centre[1]; pos[i + 2] -= centre[2]; }
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(k.nor), 3));
-      if (mk === "livery") geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(k.col), 3));
+      
       if (mk === "carbon") {                            // box-projected UVs so the old car's weave texture tiles across every face
         const uv = new Float32Array(pos.length / 3 * 2), nr = k.nor;
         for (let v = 0, i = 0; i < k.pos.length; i += 3, v += 2) {
