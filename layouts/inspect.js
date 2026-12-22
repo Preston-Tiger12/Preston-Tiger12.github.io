@@ -64,7 +64,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   // the car, exploded, with its own materials so parts can fade independently
   const car = buildF1();
   for (const k in car.apart) { const a = car.apart[k]; car.parts[k].position.x += a[0]; car.parts[k].position.y += a[1]; car.parts[k].position.z += a[2]; }
-  car.group.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+  car.group.traverse(o => { if (o.isMesh || o.isLineSegments) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
   scene.add(car.group);
   // grid floor for scale
   const grid = new THREE.GridHelper(8, 32, dark ? 0x3a4060 : 0xb8bbc2, dark ? 0x1a1e2e : 0xd8dade); grid.position.y = -1.05; scene.add(grid);
@@ -85,7 +85,7 @@ export function openInspector(parts, focusId, hooks = {}) {
   let selected = null, fly = null;
   const setFade = id => car.group.children.forEach(g => {
     const on = !id || GROUPS[id]?.includes(g.name);
-    g.traverse(o => { if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.transparent !== !on) m.needsUpdate = true; m.transparent = !on; m.opacity = on ? 1 : 0.12; m.depthWrite = on; }); });
+    g.traverse(o => { if (o.isLineSegments) { o.material.transparent = true; o.material.opacity = on ? (o.userData.op ??= o.material.opacity) : 0.04; return; } if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.transparent !== !on) m.needsUpdate = true; m.transparent = !on; m.opacity = on ? 1 : 0.12; m.depthWrite = on; }); });
   });
   const select = id => {
     selected = id || null;
