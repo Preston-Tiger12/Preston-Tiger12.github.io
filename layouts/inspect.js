@@ -167,7 +167,8 @@ export function openInspector(parts, focusId, hooks = {}) {
     select(id && id !== selected ? id : null);
   });
 
-  let raf = 0, last = performance.now();
+  let raf = 0, last = performance.now(), compiled = false;
+  renderer.compileAsync(scene, camera).catch(() => {}).then(() => { compiled = true; });
   const ease = t => 1 - Math.pow(1 - t, 3);
   const loop = now => {
     raf = requestAnimationFrame(loop);
@@ -187,7 +188,7 @@ export function openInspector(parts, focusId, hooks = {}) {
     car.group.rotation.x = 0.0015 * Math.sin(t * 39);
     flow.group.position.copy(car.group.position);
     car.tick?.(1 / 60, 0, now, dark);
-    renderer.render(scene, camera);
+    if (compiled) renderer.render(scene, camera);
   };
   raf = requestAnimationFrame(loop);
   requestAnimationFrame(() => el.classList.add("on"));

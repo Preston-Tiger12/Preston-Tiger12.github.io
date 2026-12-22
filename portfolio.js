@@ -233,6 +233,7 @@ async function renderPage(kind) {
     orbitMod ||= await import("./layouts/orbit-scene.js");
     if (current() !== kind) return;   // the visitor moved on while it loaded
     cleanup = mod.render(kind, home, projects, $("#page"));
+    if (loader) await Promise.race([orbitMod.orbit().ready, new Promise(r => setTimeout(r, 2500))]);
   } catch (e) { console.error(e); $("#page").innerHTML = `<div class="empty">Couldn't load this page.</div>`; }
   if (pendingScroll) { const el = document.getElementById(pendingScroll); pendingScroll = ""; if (el) setTimeout(() => goTo(el), 300); }
   loader?.done();

@@ -152,7 +152,7 @@ function create() {
   const frame = now => { raf = requestAnimationFrame(frame); draw(now); };
   const draw = now => {
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
-    if (!visible || host.hidden) return;
+    if (!visible || host.hidden || !compiled) return;
     const T = targetAt(scrollY);
     for (const k of KEYS) tgt[k] = T[k];
     const f = reduced ? 1 : 1 - Math.pow(1 - 0.1, dt * 60);   // lerp 0.1 per 60 Hz frame (DESIGN.md: 0.08 to 0.12)
@@ -201,6 +201,11 @@ function create() {
       if (cool > 0) cool--; else if (ms > 20 && DPR > MIN_DPR) { DPR = Math.max(MIN_DPR, DPR - 0.15); renderer.setPixelRatio(DPR); renderer.setSize(W, H, false); cool = 2; }
       else if (ms < 12 && DPR < MAX_DPR) { DPR = Math.min(MAX_DPR, DPR + 0.1); renderer.setPixelRatio(DPR); renderer.setSize(W, H, false); cool = 3; } }
   };
+  // compile the first model's shaders before its first frame, then the others one by one in the background, so
+  // neither the first draw nor a later model swap stalls on compiling (in parallel where the browser supports it)
+  let compiled = false;
+  const ready = renderer.compileAsync(MODELS[0].group, camera, scene).catch(() => {}).then(() => { compiled = true; last = performance.now(); });
+  ready.then(() => MODELS.slice(1).reduce((p, M) => p.then(() => new Promise(r => setTimeout(r, 300))).then(() => inst && renderer.compileAsync(M.group, camera, scene)).catch(() => {}), Promise.resolve()));
   raf = requestAnimationFrame(frame);
   const onVis = () => { visible = !document.hidden; last = performance.now(); };
   document.addEventListener("visibilitychange", onVis);
@@ -215,6 +220,7 @@ function create() {
     onFrame(fn) { hooks.add(fn); return () => hooks.delete(fn); },
     hide() { host.hidden = true; anchors = []; pinned = null; },
     get host() { return host; },
+    ready,
     dispose() {
       cancelAnimationFrame(raf); themeObs.disconnect(); hooks.clear();
       removeEventListener("pointermove", onPointer); removeEventListener("resize", resize); document.removeEventListener("visibilitychange", onVis);
@@ -225,4 +231,4 @@ function create() {
   };
 }
 
-function stub() { return { setAnchors() {}, refresh() {}, pin() {}, onFrame() { return () => {}; }, hide() {}, dispose() {}, host: null }; }
+function stub() { return { setAnchors() {}, refresh() {}, pin() {}, onFrame() { return () => {}; }, hide() {}, dispose() {}, ready: Promise.resolve(), host: null }; }

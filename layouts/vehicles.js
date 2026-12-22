@@ -256,13 +256,13 @@ export function buildVehicles(onlyF1 = false) {
   // mesh a set of Anatomy parts (cm), place them with `map` and add them to a group
   const nameOf = p => p.name.split(".").slice(1).join(".");
   const pick = re => MCL38.filter(p => re.test(p.piece + "." + nameOf(p)));
-  const graft = (parent, parts, map, recolour) => {
+  const graft = (parent, parts, map, recolour, detail = { around: 32, tyreAround: 56, BR: 10, BC: 18 }) => {
     const byMat = {};
     for (const part of parts) for (const m of part.meshes) {
       let pos, nor, hard;
       if (m.k === "prism") { ({ pos, nor } = prismGeo(m)); hard = true; }
       else {
-        const [r] = meshParts([{ ...part, meshes: [m] }], { around: 32, tyreAround: 56, BR: 10, BC: 18 });
+        const [r] = meshParts([{ ...part, meshes: [m] }], detail);
         pos = r.pos; hard = m.k === "poly"; nor = hard ? creased(r.pos, r.nor) : r.nor;
       }
       const mat = (recolour && recolour[part.mat]) || part.mat;
@@ -326,14 +326,14 @@ export function buildVehicles(onlyF1 = false) {
       const d = Math.sign(cy) * (cy - y);               // cm inboard of the wheel centre
       const lat = d <= knee ? d * G : knee * G + (d - knee) * k;
       return [X + (x - cx) * G, 0.25 + (z - 36) * G, out * (Math.abs(Z) - lat)];
-    });
+    }, null, { around: 12, BR: 6, BC: 10 });   // joints and links are a few pixels across: coarser meshing looks the same
   }
   const polished = new Shaded({ vertexColors: true, metalness: 0.6, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.7, side: THREE.DoubleSide });
   f1.traverse(o => { if (o.isMesh && o.material === livery) o.material = polished; });
   Object.assign(M.coverLivery, { metalness: 0.6, roughness: 0.1, clearcoatRoughness: 0.02, envMapIntensity: 1.7 });
 
   f1.updateMatrixWorld(true);
-  const tex = name => { const t = new THREE.TextureLoader().load(`assets/livery/${name}.png`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const tex = name => { const t = new THREE.TextureLoader().load(`assets/livery/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const decalMat = map => new THREE.MeshPhysicalMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, metalness: 0.45, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide });   // both sides: the old lofts are wound inside out
   const LOGO = decalMat(tex("tiger-orbit")), BRAVE = decalMat(tex("be-brave")), STAR = decalMat(tex("star"));
   const decal = (group, target, mat, pos, rot, size) => {
